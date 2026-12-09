@@ -81,8 +81,10 @@ Whichever option is chosen: register the trademark and domains to the holding en
 | Licenses: code MIT OR Apache-2.0; docs/BIPs BSD-3-Clause (`LICENSE`, `LICENSE-MIT`, `LICENSE-APACHE`, `docs/LICENSE-BSD-3-Clause`) | Claude | ✅ added |
 | `CONTRIBUTING.md` (DCO), `SECURITY.md`, `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `docs/FUNDING.md` | Claude | ✅ added |
 | No-token pledge and project pledges in `README.md` | Claude | ✅ added |
-| Register `bitagile.org` (primary) and `bitagile.io` (defensive); get a price quote for `bitagile.com` | project owner | ⏳ manual |
+| Register `bitagile.org` (primary) | project owner | ✅ done 2026-12-09 |
+| Register `bitagile.io` (defensive, optional); get a price quote for `bitagile.com` | project owner | ⏳ optional; `.io` was still unregistered on 2026-12-09 |
 | Create a neutral GitHub organization and transfer this repository into it | project owner | ✅ done 2026-12-09: `github.com/bitagile/BitAgile` |
 | Enable GitHub private vulnerability reporting on the repository (Settings → Security) | project owner | ⏳ only available once the repository is public, so enable it immediately after publishing |
-| Publish a conduct/security contact address (e.g. `security@bitagile.org`) and update `SECURITY.md` and `CODE_OF_CONDUCT.md` | project owner + Claude | ⏳ after the domain is registered |
-| Make the repository public | project owner | ⏳ PR #1 merged; waiting on this M0 PR, domains, and the security contact |
+| Publish a conduct/security contact address and update `SECURITY.md` and `CODE_OF_CONDUCT.md` | project owner + Claude | ✅ `security@bitagile.org` published 2026-12-09 |
+| Configure mail delivery for `bitagile.org` (MX records, SPF/DMARC) and confirm `security@bitagile.org` receives a test message | project owner | ⏳ **blocking for going public**: no MX record existed on 2026-12-09 |
+| Make the repository public | project owner | ⏳ PRs #1–#2 merged; waiting only on mail delivery for the security contact |
