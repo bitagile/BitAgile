@@ -1,0 +1,4 @@
+{"file": "docs/specs/01-bip-agile-p2mr-and-hd-wallet.md", "reason": "BIP-360 profile, leaf registry, control block rules"}
+{"file": ".trellis/tasks/12-09-p0-english-specs-corrections/research/external-facts.md", "reason": "Sourced facts on BIP-360/361, prior art, FIPS status"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Rust quality gates and secret hygiene"}
+{"file": ".trellis/tasks/12-09-s1b-p2mr-hd-tree/design.md", "reason": "Tree builder and control-block codec this task extends"}

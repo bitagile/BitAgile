@@ -68,5 +68,5 @@ Strict one-way crate dependencies prevent bloating the consensus verifier with w
 
 - **Crate names**: `kebab-case` (`agile-primitives`, `agile-p2mr-wallet`, `stark-crypto-vm`, `bitagile-ffi`).
 - **Rust modules & files**: `snake_case.rs`. Keep each cryptographic family in its own module (`schnorr_secp.rs`, `lattice_pqc.rs`, `hash_shrimps.rs`).
-- **Tagged hashes**: Centralize all BIP-340-style domain tags as `pub const TAG_*: &[u8]` constants (e.g., `b"TapLeaf/BitAgile"`, `b"TapBranch"`, `b"BitAgile/PK"`, `b"BitAgile/AIR-VK-v1"`). Never inline magic hash tag strings across call sites.
+- **Tagged hashes**: Centralize all BIP-340-style domain tags as `pub const TAG_*: &[u8]` constants (e.g., `b"TapLeaf"` (BIP-360 / BIP-341 tag, never a BitAgile-specific leaf tag), `b"TapBranch"`, `b"BitAgile/PK"`, `b"BitAgile/AIR-VK-v1"`). Never inline magic hash tag strings across call sites.
 - **FFI symbols**: Prefix every exported C symbol with `bitagile_` (e.g., `bitagile_verify_p2mr_witness`, `bitagile_verify_stark_proof`).

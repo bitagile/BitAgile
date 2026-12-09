@@ -13,12 +13,14 @@ crates/agile-p2mr-wallet/src/
 ## Key Technical Contracts
 
 1. **Pure `HMAC-SHA512` Hardened Key Tree (`hd_derivation.rs`)**:
-   - Root initialization: `I = HMAC-SHA512(key = b"BitAgile seed v1", data = bip39_seed_64)` -> `(master_secret_32, master_chain_code_32)`, wrapped in `Zeroizing`.
-   - Hardened child step (`index >= 0x8000_0000`): `I = HMAC-SHA512(key = chain_code, data = 0x00 || secret_32 || index.to_be_bytes())` -> `(child_secret_32, child_chain_code_32)`. Note that this mirrors BIP-32 hardened data layout without reducing modulo the `secp256k1` group order `n`, keeping full 256-bit uniform entropy for post-quantum DRBGs.
+   - Root initialization (standard BIP-32): `I = HMAC-SHA512(key = b"Bitcoin seed", data = bip39_seed_64)`, then `(master_secret = I_L, master_chain_code = I_R)`, wrapped in `Zeroizing`. Fail if `I_L` is 0 or ≥ n.
+   - Hardened child step (`index >= 0x8000_0000`, standard BIP-32 `CKDpriv`): `I = HMAC-SHA512(key = chain_code, data = 0x00 || ser256(k_par) || ser32(index))`, then `k_child = (parse256(I_L) + k_par) mod n` and `c_child = I_R`. If `I_L` ≥ n or `k_child` is 0, skip to the next index, as BIP-32 specifies.
+   - `leaf_entropy_32 = ser256(k)` at the `address_index'` node, per Spec 01 §3.1 v0.2.0. The PQ seeds come out of SHAKE256 (s1a), so the mod-n reduction doesn't bias them in any way that matters.
+   - Use the `bitcoin` crate's `bip32` module, or `k256` scalar arithmetic. Don't hand-roll the modular addition.
 2. **Script Leaf & Compact Control Block Codec (`p2mr_tree.rs`)**:
    - Opcode constants: `OP_2 = 0x52`, `OP_CHECKSIG = 0xac`, `OP_CHECKAGILESIG = 0xba`, `OP_STARK_VERIFY = 0xbb`.
-   - `TapLeaf/BitAgile` leaf hash: `tagged_hash(b"TapLeaf/BitAgile", &[leaf_version] || compact_size(script.len()) || script)`.
+   - BIP-360 leaf hash: `tagged_hash(b"TapLeaf", &[leaf_version] || compact_size(script.len()) || script)`, where `leaf_version = c[0] & 0xfe`.
    - `TapBranch` hash: `let (left, right) = if a <= b { (a, b) } else { (b, a) }; tagged_hash(b"TapBranch", left || right)`.
-   - Compact Control Block verification checks `(cb.len() >= 1) && ((cb.len() - 1) % 32 == 0) && ((cb.len() - 1) / 32 <= 128) && ((cb[0] & 1) == 0)` before reconstructing the root and comparing with `bool::from(computed_root.ct_eq(expected_merkle_root))`.
+   - Compact Control Block verification checks `(cb.len() >= 1) && ((cb.len() - 1) % 32 == 0) && ((cb.len() - 1) / 32 >= 1) && ((cb.len() - 1) / 32 <= 128) && ((cb[0] & 1) == 1)` (BIP-360 parity bit MUST be 1, and BitAgile requires m ≥ 1) before reconstructing the root and comparing with `bool::from(computed_root.ct_eq(expected_merkle_root))`.
 3. **Bech32m Encoding**:
    - Use the `bech32` crate (`Bech32m` checksum) with witness version `Fe32::try_from(2)` and 32-byte witness program `merkle_root`.

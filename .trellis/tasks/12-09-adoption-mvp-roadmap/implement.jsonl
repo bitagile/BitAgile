@@ -1,0 +1,3 @@
+{"file": "docs/roadmap.md", "reason": "Roadmap R1: components, gates, sequencing"}
+{"file": "docs/specs/00-architecture-overview.md", "reason": "Invariants (I4 exception), consensus-change table, threat model, prior art"}
+{"file": "docs/specs/02-lifecycle-circuit-breaker.md", "reason": "Normative lifecycle rules, activation, rescue, VCU"}

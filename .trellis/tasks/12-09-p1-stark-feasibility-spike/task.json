@@ -1,0 +1,31 @@
+{
+  "id": "p1-stark-feasibility-spike",
+  "name": "p1-stark-feasibility-spike",
+  "title": "Phase 1: STARK feasibility spike (go/no-go gate for 0xc6)",
+  "description": "Measure Plonky3 proof size, verify time and prover time for in-circuit PQ signature verification (single and 16-batch) and the Seed-Lifting rescue relation; choose zkVM vs fixed-shape verifier; replace spec 02/03 claims with measured numbers.",
+  "status": "planning",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P0",
+  "creator": "isaac.liu",
+  "assignee": "isaac.liu",
+  "createdAt": "2026-12-09",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [
+    "12-09-p1a-zkvm-pq-sig-bench",
+    "12-09-p1b-zkvm-seed-lifting-bench",
+    "12-09-p1c-plonky3-fixed-air-probe",
+    "12-09-p1d-verifier-adr-go-no-go"
+  ],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {}
+}

@@ -1,62 +1,100 @@
-# Spec 03: 免分叉密码学虚拟化与跨输入签名聚合规范 (`STARK Crypto-VM`)
+# Spec 03: Proof-Virtualized Cryptography and Cross-Input Signature Aggregation (`STARK Crypto-VM`)
 
-- **状态**: Draft v0.1.0
-- **依赖规范**: `Spec 00`, `Spec 01`, `Spec 02`
-- **参考技术栈**: Plonky3 / Circle STARKs (Mersenne-31 / KoalaBear 有限域 + SHA-256 / Blake3 FRI)
+- **Status**: Draft v0.2.0
+- **Updated**: 2026-12-09
+- **Depends on**: `Spec 00`, `Spec 01`, `Spec 02`
+- **Reference stack**: Plonky3 / Circle STARKs (Mersenne-31 / KoalaBear fields + SHA-256 / Blake3 FRI)
 
-## 1. 核心设计哲学：把“改共识代码”变成“换链下电路”
+## 1. Design rationale: one activation fork, then algorithms as circuits
 
-比特币协议演进最大的瓶颈是共识层变更的高昂治理成本。如果在共识代码中依次硬编码 `OP_CHECKFALCON`、`OP_CHECKDILITHIUM`、`OP_CHECKSQISIGN`，每当一种算法的参数需要调优或出现新弱点，全网数万节点都必须协同升级二进制程序。
+The main bottleneck in evolving the Bitcoin protocol is the governance cost of consensus changes. If consensus hard-coded `OP_CHECKFALCON`, `OP_CHECKDILITHIUM`, `OP_CHECKSQISIGN` one after another, every parameter change or newly found weakness would require the network's nodes to upgrade together.
 
-BitAgile 在 `leaf_version = 0xc6` (`SUITE_STARK_VM`) 中引入**密码学证明虚拟化（Proof-Virtualized Cryptography）**：
-1. **共识层永久只认一件事**：验证一个基于纯对称哈希函数的透明零知识/简洁有效性证明（STARK，无需可信设置 Trusted Setup，且自身具备后量子安全性）。
-2. **具体密码学算法退化为“数据”**：任何新兴签名算法（不论基于格、编码理论、多变量还是超奇异同源）的验证逻辑都被编译成标准化的算术约束表（AIR）及其 32 字节验证密钥承诺 `air_vk_hash`。
-3. **即插即用**：钱包只需在生成新地址或找零时将新算法对应的 `air_vk_hash` 编入 `P2MR` 的 `0xc6` 脚本叶中，无需等待任何矿工或全节点升级即可立即获得该最新算法的保护。
+BitAgile introduces **proof-virtualized cryptography** under `leaf_version = 0xc6` (`SUITE_STARK_VM`). The scope of the claim is:
 
-## 2. 链上固定验证微内核规范 (`OP_STARK_VERIFY`)
+1. **One activation soft fork is required.** It introduces the BitAgile leaf versions, `OP_CHECKAGILESIG`, `OP_STARK_VERIFY` (a fixed verifier for a transparent, hash-based STARK with no trusted setup), and the lifecycle state machine (Spec 02).
+2. **After activation, new algorithms are data.** The verification logic of a new signature algorithm (lattice-, code-, multivariate-, or isogeny-based) is expressed as an algebraic intermediate representation (AIR) identified by a 32-byte commitment `air_vk_hash`. Adding such an algorithm as a `0xc6` plugin needs no consensus change, provided it fits the verifier architecture fixed by the activation fork (§2.3).
+3. **Plug-in use.** A wallet places the new algorithm's `air_vk_hash` in the `0xc6` leaf of a new receive or change `P2MR` output. No miner or full-node upgrade is needed for that output to be protected by the new algorithm.
 
-为保证比特币核心共识代码的极简性、可形式化验证性与十年尺度稳定性，`OP_STARK_VERIFY` 拒绝复杂的通用图灵完备虚拟机，仅固化一个参数锁定的**确定性代数证明验证器（Fixed-Profile FRI Verifier）**：
+What this does **not** remove:
 
-### 2.1 锁定密码学参数集（Consensus Profile `BA-STARK-v1`）
-- **基础有限域**: 31 位素数域 KoalaBear（$p = 2^{31} - 2^{24} + 1$，支持 2-adic 高效基-2 NTT）或 Mersenne-31（$p = 2^{31} - 1$，Circle FFT），扩域阶数 $d = 4$（提供 $> 124$-bit 代数扩域挑战空间）。
-- **对称哈希与随机预言机**: 严格采用比特币原生 `SHA-256`（带标签域分离 Fiat-Shamir Transcript）或经过硬件加速审计的 `Blake3-256`，**不引入未经十年以上实战检验的代数哈希（如 Poseidon/Rescue）作为链上默克尔根承诺**，确保链上微内核的安全性 100% 归约至传统对称哈希函数。
-- **安全强度目标**: 经典安全性 $\ge 128$ bits，后量子（Grover 模型下）安全性 $\ge 100$ bits（含 Grinding 工作量因子 $16$ bits + FRI 查询轮数 $Q$ 满足总伪造概率 $\le 2^{-128}$）。
-- **证明体积硬上限**: 单个 `OP_STARK_VERIFY` 证明字节长度严格限制为 `MAX_STARK_PROOF_BYTES = 65,536`（64 KB），超出直接判定脚本无效，杜绝内存分配溢出攻击。
+- Lifecycle transitions (`S0 -> S1 -> S2`) for any suite are consensus-rule changes. They are scheduled through version bits or through the canary fast-track that the activation fork commits to in advance (Spec 02 §2.3).
+- A change to the `0xc6` verifier itself (new field, hash, or proof system), or a new native `leaf_version` suite, requires another soft fork.
 
-### 2.2 操作码栈执行语义
-当执行 `0xc6` 脚本叶 `<air_vk_hash> <account_pk_hash> OP_STARK_VERIFY` 时：
-- **见证栈输入**: `[ <proof_bytes>, <public_inputs_header> ]`
-- **执行校验步骤**:
-  1. 从当前交易上下文确定性计算标准签名摘要 `sighash`（与 BIP-341 `SigHash` 兼容，承诺全部输入输出及当前叶哈希）。
-  2. 组装公开声明元组：`statement = (air_vk_hash, account_pk_hash, sighash)`。
-  3. 若 `public_inputs_header` 声明本证明为**交易级跨输入聚合证明（CISA-PQ Mode）**，则提取本交易所有路由至 `0xc6` 的输入列表 `[(air_vk_hash_0, pk_hash_0), ..., (air_vk_hash_{n-1}, pk_hash_{n-1})]` 作为联合公开输入，只需在输入 `0` 提交一次 `<proof_bytes>`，其余被聚合输入仅提交 1 字节空见证引用符 `0x00` 指向输入 `0`。
-  4. 调用纯整数无浮点运算的 `ba_stark_verify(vk_descriptor, statement, proof_bytes)`：
-     - 若返回 `true`，弹出栈元素并压入真值 `0x01`。
-     - 若返回 `false`，立即中止脚本执行并返回 `SCRIPT_ERR_STARK_VERIFY_FAILED`（遵循 `CHECKSIG` 快速失败规则以阻断无效证明探测）。
+## 2. On-chain fixed verifier kernel (`OP_STARK_VERIFY`)
 
-## 3. “算法即电路（Algorithm-as-AIR）”插件接入规范
+To keep consensus code small, formally verifiable, and stable over a decade, `OP_STARK_VERIFY` does not implement a general Turing-complete VM. It implements one parameter-locked, deterministic proof verifier (Fixed-Profile FRI Verifier).
 
-任何第三方密码学团队要为 BitAgile 新增一种最前沿的签名算法 `NewSig`（例如未来的改进型同源签名或抗 AI 格签名），仅需完成以下三步纯链下交付，**零共识协调成本**：
+### 2.1 Locked parameter set (Consensus Profile `BA-STARK-v1`)
 
-1. **编写验证电路**：使用 BitAgile SDK（基于 `Plonky3` AIR 接口）实现 `NewSig::verify_in_circuit(pk, msg_hash, sig)`，约束固定轨迹宽度上限 `W <= 64` 列、最大约束次数 `degree <= 3`，以适配链上通用固定形状验证器（Universal Shape Verifier）。
-2. **编译确定性电路指纹**：运行电路编译器导出固定预处理承诺默克尔根 `preprocessed_commit`，计算 `air_vk_hash = TaggedHash("BitAgile/AIR-VK-v1", log_blowup || trace_width || preprocessed_commit)`。
-3. **发布钱包插件包**：将 `(air_vk_hash, prover_wasm_or_native_bin)` 发布至开源注册表。用户在钱包中勾选启用该算法插件后，新生成的找零地址即自动在 `0xc6` 叶内写入该 `air_vk_hash`。
+- **Base field**: the 31-bit prime field KoalaBear ($p = 2^{31} - 2^{24} + 1$, 2-adic, efficient radix-2 NTT) or Mersenne-31 ($p = 2^{31} - 1$, Circle FFT), with extension degree $d = 4$ (an extension field of size $\approx 2^{124}$ for challenges). Whether this extension degree is sufficient for the security target below is checked in Phase 1.
+- **Hash and random oracle**: Bitcoin-native `SHA-256` (tagged, domain-separated Fiat-Shamir transcript), or `Blake3-256` with audited hardware acceleration. Algebraic hashes (e.g. Poseidon/Rescue), which lack a decade of cryptanalysis, are **not** used for on-chain Merkle commitments, so the kernel's security reduces entirely to conventional symmetric hash functions.
+- **Security target**: classical security $\ge 128$ bits; post-quantum (Grover model) security $\ge 100$ bits, using a grinding factor of $16$ bits and a number of FRI queries $Q$ chosen so that total forgery probability is $\le 2^{-128}$.
+- **Hard proof-size cap**: a single `OP_STARK_VERIFY` proof is limited to `MAX_STARK_PROOF_BYTES = 65,536` (64 KB). Larger proofs make the script invalid, which prevents memory-allocation overflow attacks. Whether 64 KB is enough for the target workloads (aggregated signatures, Seed-Lifting) is `[UNMEASURED — Phase 1]` (see §2.4).
 
-## 4. 跨输入后量子签名聚合（CISA-PQ）与区块吞吐收益模型
+### 2.2 Opcode stack semantics
 
-后量子迁移最尖锐的经济矛盾是：单笔无状态后量子签名（`1.5 KB ~ 7.8 KB`）会导致单区块可容纳交易数暴跌 70% 至 95%。`0xc6` 微内核天然打通**两级聚合压缩**：
+When the `0xc6` leaf `<air_vk_hash> <account_pk_hash> OP_STARK_VERIFY` executes:
 
-### 4.1 交易内跨输入聚合（Transaction-Level Aggregation）
-当一笔交易合并花费 $N$ 个属于同一用户或 CoinJoin 参与者的 UTXO（例如交易所归集或大额支付，$N \in [4, 64]$）时：
-- **非聚合模式（原生 `0xc2` ML-DSA-44）**: 见证开销线性增长，$W_{\text{raw}}(N) \approx N \times (1,312 + 2,420 + 65) = 3,797 \cdot N$ 字节；当 $N = 32$ 时高达 **121.5 KB**。
-- **`0xc6` STARK 聚合模式**: 链下递归/批量证明器将 32 次签名验证合并为单个约 `28 KB ~ 38 KB` 的固定大小 STARK 证明，分摊至每个输入的见证体积降至 **约 950 ~ 1,200 字节**（相比原生 ML-DSA 节省 **68% 以上** 区块权重，且 $N$ 越大边际成本越趋近于 0）。
+- **Witness stack input**: `[ <proof_bytes>, <public_inputs_header> ]`
+- **Verification steps**:
+  1. Compute the standard signature digest `sighash` from the transaction context deterministically (compatible with BIP-341 `SigHash`, committing to all inputs, outputs, and the current leaf hash).
+  2. Assemble the public statement tuple `statement = (air_vk_hash, account_pk_hash, sighash)`.
+  3. If `public_inputs_header` declares the proof a **transaction-level cross-input aggregate proof (CISA-PQ mode)**, collect every input of this transaction routed to `0xc6`, `[(air_vk_hash_0, pk_hash_0), ..., (air_vk_hash_{n-1}, pk_hash_{n-1})]`, as joint public inputs. `<proof_bytes>` is submitted once, in input `0`. Each other aggregated input submits only a 1-byte placeholder witness `0x00` referring to input `0`.
+  4. Call the integer-only `ba_stark_verify(vk_descriptor, statement, proof_bytes)`:
+     - On `true`, pop the stack elements and push `0x01`.
+     - On `false`, abort script execution immediately with `SCRIPT_ERR_STARK_VERIFY_FAILED` (following the `CHECKSIG` fail-fast rule, which blocks probing with invalid proofs).
 
-### 4.2 区块级中继聚合预留接口（Block-Level Relay Aggregation）
-`BA-STARK-v1` 的公开输入承诺树采用可结合默克尔森林（Composable Merkle Forest）结构，向前兼容未来矿工/中继节点在打包区块时将数百笔独立交易的 `0xc6` 证明二次递归折叠为**单个区块级根证明（约 45 KB）**：
-- 在一个包含 2,000 个后量子输入的区块中，二次折叠后平均每个输入的链上永久存储开销仅为 $\frac{45,000}{2,000} \approx \mathbf{22.5\text{ Bytes}}$——**比今天不抗量子的 64 字节 Schnorr 签名还要小 64%！**
+### 2.3 Verifier Architecture (Open — decided in Phase 1)
 
-## 5. 实现安全红线（Verifier Determinism Rules）
+A verifier fixed in consensus can check proofs for arbitrary AIRs only if the circuit's constraints reach it as data. There are two ways to achieve this. `[DECIDED IN PHASE 1]`
 
-1. **零浮点数指令**：`OP_STARK_VERIFY` 内核必须 100% 采用显式位宽无符号整数（`uint32_t` / `uint64_t`）算术实现，严禁任何 `float` / `double` 指令或依赖平台舍入模式的操作，杜绝 x86_64 与 ARM64 节点间因浮点精度差异产生共识分裂。
-2. **严格有界内存分配**：验证器单次调用的工作内存峰值必须静态锁定在 `4 MB` 以内（可通过预分配栈/Arena 缓冲区复用），禁止根据未校验的 `proof_bytes` 头部声明长度直接调用不可信 `malloc/Vec::with_capacity`。
-3. **非延展性约束（Non-Malleability）**：证明字节流必须采用规范化编码（域元素严格检查 `< p`，拒绝非规范同余表示；尾部多余零字节严格报错），防止第三方篡改见证字节改变 `wtxid`。
+**(a) zkVM verifier.** The kernel verifies a STARK for a fixed zkVM (a fixed instruction-set AIR). Each signature algorithm is a guest program, and `air_vk_hash` is the program/image hash bound in the public inputs.
+
+**(b) Universal fixed-shape AIR.** Every plugin circuit is compiled into one fixed universal shape (trace width `W <= 64`, constraint degree `<= 3`). Per-circuit constraint selection is committed in preprocessed columns, and `air_vk_hash` commits to those preprocessed columns.
+
+| Criterion | (a) zkVM verifier | (b) Universal fixed-shape AIR |
+| :--- | :--- | :--- |
+| Verifier code size and auditability | The kernel verifies a fixed zkVM AIR; consensus implicitly depends on the zkVM ISA semantics and its constraint system, which are large to audit | A single small, generic constraint system; the smallest consensus surface, but the universal shape must be designed and audited carefully |
+| Proof size | Typically larger (VM execution overhead, often needs recursion to fit the 64 KB cap) `[UNMEASURED — Phase 1]` | Typically smaller for algorithms that fit the shape `[UNMEASURED — Phase 1]` |
+| Expressiveness | Any algorithm the VM can run | Only algorithms that compile into `W <= 64`, degree `<= 3`; others need a new shape (a new soft fork) |
+| Determinism | Depends on a pinned zkVM version; any VM semantic change is a consensus change | Fully specified by the shape and the profile |
+| New trust placed in consensus | Trust in the zkVM design and its toolchain for every guest program | Trust in the universal-shape compiler for each plugin (off-chain; a wrong compile harms only users of that plugin) |
+
+The decision and its rationale will be recorded in ADR `docs/adr/0001-stark-verifier-architecture.md` (to be written in Phase 1).
+
+### 2.4 Seed-Lifting proofs and the proof-size cap
+
+The seed-preimage rescue relation (Spec 02 §3) requires in-circuit `HMAC-SHA512` derivation and `secp256k1` scalar multiplication. Reported prior art (April 2026 bitcoin-dev zk-STARK BIP-86 recovery PoC, risc0) produces a ~1.7 MB proof that verifies in ~1.8 s. That is about 26 times `MAX_STARK_PROOF_BYTES = 65,536`, and the verification time exceeds the per-block VCU budget (Spec 02 §4). Fitting rescue proofs under the cap requires measured optimization or recursion into the `BA-STARK-v1` profile. This is evaluated in Phase 1 (benchmark C). `[UNMEASURED — Phase 1]`
+
+## 3. Algorithm-as-AIR plugin process
+
+A third-party team that wants to add a new signature algorithm `NewSig` to BitAgile (for example an improved isogeny scheme) delivers three off-chain artifacts. No consensus coordination is needed once the activation fork is deployed, provided `NewSig` fits the chosen verifier architecture (§2.3).
+
+1. **Write the verification circuit**: use the BitAgile SDK (based on the `Plonky3` AIR interface) to implement `NewSig::verify_in_circuit(pk, msg_hash, sig)`. Under option (b) of §2.3, the circuit is constrained to a trace width `W <= 64` and constraint degree `<= 3` to fit the fixed universal-shape verifier. Under option (a), it is a guest program for the pinned zkVM.
+2. **Compute the circuit fingerprint**: how `air_vk_hash` is derived depends on the §2.3 decision.
+   - Under option (b): run the circuit compiler to export the fixed preprocessed commitment Merkle root `preprocessed_commit`, and compute `air_vk_hash = TaggedHash("BitAgile/AIR-VK-v1", log_blowup || trace_width || preprocessed_commit)`.
+   - Under option (a): `air_vk_hash` is the zkVM program/image hash, possibly wrapped in a BitAgile tagged hash. The exact encoding is defined in the Phase 1 ADR.
+3. **Publish a wallet plugin package**: publish `(air_vk_hash, prover_wasm_or_native_bin)` to an open registry. Once a user enables the plugin, the wallet writes that `air_vk_hash` into the `0xc6` leaf of newly generated change outputs.
+
+## 4. Cross-input signature aggregation (CISA-PQ) and block throughput model
+
+The sharpest economic problem of post-quantum migration is witness size: a single stateless post-quantum signature (`1.5 KB ~ 7.8 KB`) would cut the number of transactions per block by 70% to 95% `[UNMEASURED — Phase 1]`. The `0xc6` kernel supports two levels of aggregation.
+
+### 4.1 Transaction-level aggregation
+
+Consider a transaction that spends $N$ UTXOs belonging to one user or to CoinJoin participants (e.g. exchange consolidation or a large payment, $N \in [4, 64]$):
+
+- **Non-aggregated (native `0xc2` ML-DSA-44)**: witness size grows linearly, $W_{\text{raw}}(N) \approx N \times (1,312 + 2,420 + 65) = 3,797 \cdot N$ bytes (public key and signature sizes from FIPS 204, plus a 65-byte depth-2 control block). At $N = 32$ this is **121.5 KB**.
+- **`0xc6` STARK aggregation**: an off-chain recursive or batch prover combines 32 signature verifications into one fixed-size STARK proof of about `28 KB ~ 38 KB` `[UNMEASURED — Phase 1]`. That amortizes to **about 950 ~ 1,200 bytes** of witness per input `[UNMEASURED — Phase 1]`, a saving of **68% or more** in block weight compared with native ML-DSA `[UNMEASURED — Phase 1]`. The marginal cost per input would fall as $N$ grows, subject to the 64 KB proof cap.
+
+### 4.2 Reserved interface for block-level relay aggregation
+
+The public-input commitment tree of `BA-STARK-v1` uses a composable Merkle forest structure. This keeps open a future option in which miners or relay nodes recursively fold the `0xc6` proofs of hundreds of independent transactions into **one block-level root proof (about 45 KB)** `[UNMEASURED — Phase 1]` when building a block.
+
+- **Hypothesis (to be validated by block-level recursion)**: in a block with 2,000 post-quantum inputs, a ~45 KB root proof would give an average permanent on-chain cost of $\frac{45,000}{2,000} \approx 22.5$ bytes per input `[UNMEASURED — Phase 1]`, which would be smaller than a 64-byte Schnorr signature. This is not a claim. It depends on the root-proof size, on the recursion cost being acceptable to miners, and on a P2P relay protocol that is out of scope for the MVP (Spec 04 §1.2).
+
+## 5. Implementation safety rules (verifier determinism)
+
+1. **No floating point**: the `OP_STARK_VERIFY` kernel MUST use only explicit-width unsigned integer arithmetic (`uint32_t` / `uint64_t`). Any `float` / `double` instruction or operation that depends on platform rounding mode is forbidden, to prevent consensus splits between x86_64 and ARM64 nodes from floating-point differences.
+2. **Strictly bounded memory**: peak working memory of a single verifier call MUST be statically bounded at `4 MB` (target; adequacy `[UNMEASURED — Phase 1]`), for example through a preallocated, reused stack/arena buffer. Calling untrusted `malloc` / `Vec::with_capacity` with a length taken from an unvalidated `proof_bytes` header is forbidden.
+3. **Non-malleability**: the proof byte stream MUST use canonical encoding. Field elements are checked to be `< p` (non-canonical congruent representations are rejected) and trailing extra bytes, including zero bytes, are an error. This prevents third parties from altering witness bytes and thereby the `wtxid`.

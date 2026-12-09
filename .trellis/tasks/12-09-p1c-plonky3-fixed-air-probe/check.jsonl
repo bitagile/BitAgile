@@ -1,0 +1,3 @@
+{"file": ".trellis/tasks/12-09-p1-stark-feasibility-spike/design.md", "reason": "Binding shared conventions: layout, measurement protocol, results schema, handoff format"}
+{"file": "docs/specs/03-stark-crypto-vm.md", "reason": "STARK profile, limits, and verifier-architecture options being measured"}
+{"file": ".trellis/tasks/12-09-p1c-plonky3-fixed-air-probe/prd.md", "reason": "Acceptance criteria to check"}

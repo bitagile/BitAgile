@@ -1,0 +1,4 @@
+{"file": "docs/specs/02-lifecycle-circuit-breaker.md", "reason": "Normative lifecycle rules, activation, rescue, VCU"}
+{"file": "docs/specs/00-architecture-overview.md", "reason": "Invariants (I4 exception), consensus-change table, threat model, prior art"}
+{"file": ".trellis/tasks/12-09-p0-english-specs-corrections/research/external-facts.md", "reason": "Sourced facts on BIP-360/361, prior art, FIPS status"}
+{"file": ".trellis/tasks/12-09-rl-lifecycle-bip-draft/prd.md", "reason": "Acceptance criteria to verify"}

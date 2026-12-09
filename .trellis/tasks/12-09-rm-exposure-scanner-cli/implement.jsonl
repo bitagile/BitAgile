@@ -1,0 +1,4 @@
+{"file": "docs/roadmap.md", "reason": "Roadmap R1: components, gates, sequencing"}
+{"file": "docs/specs/00-architecture-overview.md", "reason": "Invariants (I4 exception), consensus-change table, threat model, prior art"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Rust quality gates and secret hygiene"}
+{"file": ".trellis/tasks/12-09-rm-exposure-scanner-cli/design.md", "reason": "Binding classification rules, backends, report schema"}

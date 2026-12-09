@@ -1,0 +1,5 @@
+{"file": ".trellis/tasks/12-09-p0-english-specs-corrections/prd.md", "reason": "Acceptance criteria R1-R3 to verify against the spec diff"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Cross-spec consistency of identifiers, byte layouts, and state names"}
+{"file": ".trellis/tasks/12-09-s1a-agile-primitives/prd.md", "reason": "Sprint 1 requirements that must be re-checked against corrected keygen rules"}
+{"file": ".trellis/tasks/12-09-s1b-p2mr-hd-tree/prd.md", "reason": "Sprint 1 requirements that must be re-checked against corrected leaf hashing and tree layout"}
+{"file": ".trellis/tasks/12-09-p0-english-specs-corrections/research/external-facts.md", "reason": "Verify spec claims against sourced external facts"}

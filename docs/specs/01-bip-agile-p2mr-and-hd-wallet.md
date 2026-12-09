@@ -1,120 +1,196 @@
-# Spec 01: BIP-AgileHD 正交密钥派生与多叶 P2MR 见证协议规范
+# Spec 01: BIP-AgileHD Orthogonal Key Derivation and the BitAgile P2MR Profile
 
-- **状态**: Draft v0.1.0
-- **依赖规范**: `Spec 00`
-- **关联标准**: BIP-32, BIP-39, BIP-341, BIP-350 (Bech32m), BIP-360 (P2MR)
+- **Status**: Draft v0.2.0
+- **Updated**: 2026-12-09
+- **Depends on**: `Spec 00`
+- **Related standards**: BIP-32, BIP-39, BIP-340, BIP-341, BIP-342, BIP-350 (Bech32m), BIP-360 (`P2MR`, Draft), FIPS 204, FIPS 205, FIPS 206 (draft)
 
-## 1. Witness v2 `P2MR` 地址与见证结构
+## 1. Witness v2 `P2MR` Outputs and Witness Structure
 
-### 1.1 锁定脚本（ScriptPubKey）与地址编码
-BitAgile 兼容 BIP-360 的 Witness Version 2 输出格式，彻底移除 Taproot (`P2TR`) 中的裸公钥直付路径（Key-Path Spend），链上输出仅包含 32 字节脚本树默克尔根 `M`：
+BitAgile is a **profile on top of BIP-360**. It uses BIP-360's output format, leaf hashing, branch hashing, and control-block format without modification. It adds only two things:
 
-- **ScriptPubKey**: `OP_2 <32-byte MerkleRoot M>`（总长 34 字节：`0x52 0x20 <M>`）
-- **地址编码**: 采用 BIP-350 `Bech32m` 编码，主网人类可读前缀为 `bc1z...`（测试网/Signet/Regtest 对应 `tb1z...` / `bcrt1z...`）。
-- **抗量子静态隐私性**：在 UTXO 未花费前，链上仅存在带标签 SHA-256 哈希值，零代数公钥暴露，天然抵御针对静态地址的长周期量子破解。
+1. Meaning for new leaf versions (`0xc2`, `0xc4`, `0xc6`; §2). BIP-360 already treats these as succeeding unconditionally until a soft fork gives them meaning.
+2. The semantics of `OP_CHECKAGILESIG` and `OP_STARK_VERIFY` inside those leaf versions.
 
-### 1.2 控制块（Control Block）与证明路径
-花费 `P2MR` 输出时，输入见证栈（Witness Stack）结构定义为：
+Leaf version `0xc0` keeps its BIP-342 tapscript semantics unchanged.
+
+> **Pre-activation warning.** Until the BitAgile activation soft fork (Spec 00 §2.1), BIP-360 nodes treat leaves with version `0xc2`, `0xc4`, or `0xc6` as unconditionally spendable. Such a leaf is then protected only by its script staying secret. Wallets MUST NOT create mainnet outputs that contain BitAgile leaf versions before activation. Use regtest or signet only.
+
+### 1.1 ScriptPubKey and Address Encoding
+
+As in BIP-360, a Witness v2 output has no key-path spend (unlike Taproot `P2TR`). The output contains only the 32-byte script-tree Merkle root `M`.
+
+- **ScriptPubKey**: `OP_2 OP_PUSHBYTES_32 <32-byte Merkle root M>`, 34 bytes in total: `0x52 0x20 <M>`.
+- **Address encoding**: BIP-350 `Bech32m`. The mainnet prefix is `bc1z...`; testnet/signet use `tb1z...` and regtest uses `bcrt1z...`.
+- **Exposure properties**: Until the output is spent, the chain holds only a tagged SHA-256 hash and no algebraic public key. This protects against long-exposure quantum attacks on unspent outputs. It does **not** protect against short-exposure (mempool) attacks on the leaf being spent. Those require the spent leaf to use a post-quantum suite (`0xc2`, `0xc4`, or `0xc6`).
+
+### 1.2 Control Block and Merkle Path
+
+A `P2MR` input's witness stack is:
 
 ```text
-[ <套件特定见证元素 1..k>, <Tapscript 字节码 S>, <Control Block C> ]
+[ <suite-specific witness elements 1..k>, <leaf script S>, <control block C> ]
 ```
 
-由于无需像 BIP-341 那样在控制块中携带 32 字节内部椭圆曲线公钥（Internal Pubkey），BitAgile 兼容紧凑控制块格式：
-- **长度**: `1 + 32 * m` 字节（`m` 为该脚本叶在默克尔树中的深度，`0 <= m <= 128`；相比 Taproot 省去 32 字节无用椭圆曲线公钥）。
-- **首字节**: `control_byte = leaf_version & 0xfe`（最低位保留为 0 或用于未来版本扩展标识）。
-- **后续字节**: `m` 个 32 字节默克尔兄弟节点哈希 `h_1, h_2, ..., h_m`。
-- **默克尔根重构校验**:
-  1. 计算叶哈希：`k_0 = TaggedHash("TapLeaf/BitAgile", leaf_version || compact_size(len(S)) || S)`
-  2. 对 `i = 1..m` 按字典序拼接哈希：`k_i = TaggedHash("TapBranch", min(k_{i-1}, h_i) || max(k_{i-1}, h_i))`
-  3. 验证 `k_m == M`（严格常量时间比较）。
+The control block follows BIP-360 exactly. Unlike BIP-341, it carries no 32-byte internal public key.
 
-## 2. `leaf_version` 密码学套件注册表（Cipher Suite Registry）
+- **Length**: `1 + 32 * m` bytes, where `m` is the leaf's depth in the Merkle tree and `0 <= m <= 128` (per BIP-360).
+- **First byte**: `c[0] = leaf_version | 0x01`. Per BIP-360, the lowest (parity) bit of `c[0]` is unused and **MUST be 1**. The leaf version is recovered as `leaf_version = c[0] & 0xfe`.
+- **Remaining bytes**: `m` sibling hashes of 32 bytes each, `h_1, h_2, ..., h_m`.
+- **Merkle root reconstruction**:
+  1. Leaf hash: `k_0 = TaggedHash("TapLeaf", leaf_version || compact_size(len(S)) || S)`.
+  2. For `i = 1..m`, branch hashes are formed in lexicographic order: `k_i = TaggedHash("TapBranch", min(k_{i-1}, h_i) || max(k_{i-1}, h_i))`.
+  3. The spend is valid only if `k_m == M`. Implementations compare in constant time (Spec 04 §3.2).
 
-BitAgile 将控制块中的偶数 `leaf_version` 字节编码为**一级密码学引擎分发表**，使协议外框不变即可并行承载多种验证引擎：
+**BitAgile restriction: `m >= 1`.** BIP-360 describes a depth-0 (single-leaf) tree as anyone-can-spend, with script execution skipped. BitAgile wallets MUST NOT construct single-leaf trees. Every BitAgile tree has at least two leaves, which invariant I2 requires anyway, so every leaf has `m >= 1`.
 
-| `leaf_version` | 套件代号 | 困难问题假设 | 栈内子算法标识 (`alg_tag`) | 典型公钥 + 签名体积 |
+## 2. `leaf_version` Cipher Suite Registry
+
+BitAgile uses the even `leaf_version` value as the first-level dispatch table for verification engines. This lets several engines share one unchanged output format.
+
+| `leaf_version` | Suite | Hardness assumption | Algorithm identifier on the stack (`alg_tag`) | Typical public key + signature size |
 | :--- | :--- | :--- | :--- | :--- |
-| `0xc0` | `SUITE_CLASSICAL` | `secp256k1` ECDLP | BIP-342 默认 `OP_CHECKSIG` (Schnorr) | `32 B + 64 B = 96 B` |
-| `0xc2` | `SUITE_LATTICE` | 结构化格 (NTRU / MLWE) | `0x01`: FN-DSA-512<br>`0x02`: FN-DSA-1024<br>`0x03`: ML-DSA-44<br>`0x04`: ML-DSA-65 | `897 B + 666 B = 1,563 B` (FN-512)<br>`1,312 B + 2,420 B = 3,732 B` (ML-44) |
-| `0xc4` | `SUITE_HASH_NATIVE` | 纯对称哈希 (SHA-256) | `0x10`: SHRINCS 有状态/无状态混合<br>`0x11`: SHRIMPS 多设备有状态<br>`0x12`: SLH-DSA-SHA2-128s | `48 B + 548 B = 596 B` (SHRINCS 紧凑)<br>`48 B + 2,564 B = 2,612 B` (SHRIMPS)<br>`32 B + 7,856 B = 7,888 B` (SLH-128s) |
-| `0xc6` | `SUITE_STARK_VM` | 对称哈希碰撞抗性 (FRI) | 由脚本叶内 `vk_hash` (32 B) 动态绑定任意链下 AIR 电路 | 电路承诺 `32 B` + 聚合分摊证明（批量下平均每输入 `≤ 150 B`） |
-| `0xc8..0xfe` | `SUITE_RESERVED` | 预留扩展槽位 | 未激活前具备 `OP_SUCCESS` 语义（可供未来软分叉无损启用） | 待定 |
+| `0xc0` | `SUITE_CLASSICAL` | `secp256k1` ECDLP | BIP-342 `OP_CHECKSIG` (BIP-340 Schnorr) | `32 B + 64 B = 96 B` |
+| `0xc2` | `SUITE_LATTICE` | Structured lattice (NTRU / MLWE) | `0x01`: FN-DSA-512<br>`0x02`: FN-DSA-1024<br>`0x03`: ML-DSA-44<br>`0x04`: ML-DSA-65 | `897 B + 666 B = 1,563 B` (FN-DSA-512, FIPS 206 draft)<br>`1,312 B + 2,420 B = 3,732 B` (ML-DSA-44, FIPS 204) |
+| `0xc4` | `SUITE_HASH_NATIVE` | Symmetric hash only (SHA-256) | `0x10`: SHRINCS (stateful with stateless fallback)<br>`0x11`: SHRIMPS (multi-device stateful)<br>`0x12`: SLH-DSA-SHA2-128s | `48 B + 548 B = 596 B` (SHRINCS stateful)[^shrincs]<br>`48 B + 2,564 B = 2,612 B` (SHRIMPS)[^shrimps]<br>`32 B + 7,856 B = 7,888 B` (SLH-DSA-SHA2-128s, FIPS 205) |
+| `0xc6` | `SUITE_STARK_VM` | Hash collision resistance (FRI), plus the assumption of the signature scheme the bound AIR verifies (Spec 00, I2) | Any off-chain AIR, bound by the leaf's `air_vk_hash` (32 B) | Circuit commitment `32 B` plus the aggregated proof's per-input share. See Spec 03 §4: about 950–1,200 B per input for transaction-level aggregation of 32 inputs `[UNMEASURED — Phase 1]` |
+| `0xc8..0xfe` (even) | `SUITE_RESERVED` | Reserved | None. Per BIP-360, unknown leaf versions succeed unconditionally, so a future soft fork can give them meaning. | TBD |
 
-### 2.1 脚本叶最小模板规范
-在 `0xc2` 与 `0xc4` 叶版本中，为减小脚本冗余，标准单签脚本叶格式统一为：
+[^shrincs]: Blockstream draft BIP for `OP_CHECKSHRINCS`: 548 B stateful signature, 48 B public key, 5,777 B stateless fallback. These figures are parameter-dependent and differ between drafts: the original SHRINCS post reports ~324 B stateful (growing ~16 B per signature), and another source reports a ~4,336 B fallback. See Spec 00 §7, references [3] and [4].
+[^shrimps]: Blockstream SHRIMPS post: 2,564 B signature with `n_dev = 2^10` and `n_dsig = 1`. This is parameter-dependent. The 48 B SHRIMPS public key is assumed to match SHRINCS `[CITATION NEEDED]`. See Spec 00 §7, reference [5].
+
+### 2.1 Minimal Leaf Script Templates
+
+In leaf versions `0xc2` and `0xc4`, the standard single-signature leaf script is:
+
 ```text
 <alg_tag: 1 byte> <pk_commitment: 32 bytes> OP_CHECKAGILESIG
 ```
-其中 `pk_commitment = TaggedHash("BitAgile/PK", alg_tag || raw_public_key)`。完整原始公钥 `raw_public_key` 与签名 `signature` 仅在花费时放入见证栈 `[ <signature>, <raw_public_key> ]` 提交，确保脚本叶自身恒定为 35 字节。
 
-在 `0xc6`（`SUITE_STARK_VM`）叶版本中，标准脚本叶格式为：
+It is serialized as exactly `OP_PUSHBYTES_1 <alg_tag> OP_PUSHBYTES_32 <pk_commitment> OP_CHECKAGILESIG`, i.e. `0x01 <alg_tag> 0x20 <pk_commitment> OP_CHECKAGILESIG`. This is a fixed **36-byte** leaf script (2 + 33 + 1 bytes). `alg_tag` is always pushed with `OP_PUSHBYTES_1`, even where a small-integer opcode would be shorter, so that every such leaf has the same length.
+
+**Unknown `alg_tag` values.** If `OP_CHECKAGILESIG` executes under `0xc2` or `0xc4` with an `alg_tag` that the current consensus rules don't assign, the opcode MUST behave like `OP_SUCCESSx`: the script succeeds unconditionally. This mirrors BIP-342's handling of unknown public-key types. A later soft fork can then assign the tag. Relay policy MUST treat such spends as non-standard, and wallets MUST NOT create outputs with unassigned tags. Adding a native `alg_tag` therefore takes a soft fork (Spec 00 §2.1). The `0xc6` plugin path does not.
+
+Here `pk_commitment = TaggedHash("BitAgile/PK", alg_tag || raw_public_key)`. The full `raw_public_key` and the `signature` appear only at spend time, on the witness stack as `[ <signature>, <raw_public_key> ]`. The leaf script itself therefore has a constant size.
+
+In leaf version `0xc6` (`SUITE_STARK_VM`), the standard leaf script is:
+
 ```text
-<air_vk_hash: 32 bytes> <account_pubkey_hash: 32 bytes> OP_STARK_VERIFY
+<air_vk_hash: 32 bytes> <account_pk_hash: 32 bytes> OP_STARK_VERIFY
 ```
-其中 `air_vk_hash` 唯一标识链下签名验证电路的算术约束规范，从而在不升级共识代码的情况下绑定任意新算法（详见 `Spec 03`）。
 
-## 3. `BIP-AgileHD`：单助记词正交密钥树派生规范
+It is serialized as `0x20 <air_vk_hash> 0x20 <account_pk_hash> OP_STARK_VERIFY`, which is 67 bytes. `air_vk_hash` identifies the arithmetic constraint specification of the off-chain signature verification circuit. This binds a new algorithm without a further consensus change, within the limits of the verifier profile in Spec 03.
 
-为了不破坏用户备份 12/24 个 BIP-39 助记词的习惯，同时严防椭圆曲线非强化派生（Unhardened BIP-32）在公钥暴露后连带泄露兄弟密钥的问题，BitAgile 规定**全路径强化派生（All-Hardened Derivation）+ 算法域分离熵扩展**：
+## 3. `BIP-AgileHD`: Orthogonal Key Tree from One Mnemonic
 
-### 3.1 标准强化派生路径
-从 BIP-39 64 字节主种子 `S` 出发，采用基于纯 HMAC-SHA512 的强化密钥树（不依赖 `secp256k1` 群加法实现父子派生）：
+Users keep their habit of backing up one 12- or 24-word BIP-39 mnemonic. To avoid a known risk of non-hardened elliptic-curve BIP-32 derivation (an exposed child public key plus a child private key reveals sibling keys), BitAgile requires **hardened derivation at every level**, followed by **algorithm-domain-separated seed expansion**.
+
+### 3.1 Derivation Path
+
+Derivation starts from the 64-byte BIP-39 seed `S`. Every step uses BIP-32 `CKDpriv` with hardened indices only (`index >= 2^31`). Each step is `HMAC-SHA512` keyed by the parent chain code over the parent private key. No step takes a public key as input, and no elliptic-curve point operations are involved.
 
 ```text
 m / 360' / coin_type' / account' / suite_family' / role' / address_index'
 ```
 
-各层级定义：
-- `360'`: BitAgile 抗量子敏捷协议固定 Purpose。
-- `coin_type'`: `0'` 为 Bitcoin 主网，`1'` 为 Testnet / Signet / Regtest。
-- `account'`: 账户索引（`0'`, `1'`, ...）。
-- `suite_family'`: 正交密码学族标识：
-  - `0'`: `secp256k1` 经典 Schnorr 分支
-  - `1'`: 结构化格密码分支（`FN-DSA` / `ML-DSA`）
-  - `2'`: 纯对称哈希签名分支（`SHRIMPS` / `SLH-DSA`）
-  - `3'`: `STARK_VM` 链下电路绑定密钥分支（如 SQIsign 或新兴候选方案）
-- `role'`: `0'` 外部收款地址，`1'` 内部找零地址，`2'` 紧急熔断救援目标地址。
-- `address_index'`: 地址序号（`0'`, `1'`, ...）。
+Levels:
 
-### 3.2 确定性密钥生成器域分离（Domain-Separated DRBG）
-由于格密码（如 `FN-DSA` 高斯采样建钥）与哈希签名需要远超 32 字节的随机熵流，在到达叶节点熵 `leaf_entropy_32` 后，统一通过 `SHAKE256`（或 `HKDF-SHA512`）带算法标签扩展为确定性字节流供对应 `KeyGen` 消费：
+- `360'`: the BitAgile purpose. This value is provisional and is not registered.
+- `coin_type'`: `0'` for Bitcoin mainnet; `1'` for testnet, signet, and regtest.
+- `account'`: account index (`0'`, `1'`, ...).
+- `suite_family'`: orthogonal cryptographic family:
+  - `0'`: `secp256k1` classical Schnorr
+  - `1'`: structured lattice (`FN-DSA` / `ML-DSA`)
+  - `2'`: hash-only signatures (`SHRINCS` / `SHRIMPS` / `SLH-DSA`)
+  - `3'`: keys bound to `STARK_VM` off-chain circuits (for example SQIsign or other emerging candidates)
+- `role'`: `0'` external receive, `1'` internal change, `2'` emergency circuit-breaker rescue destination.
+- `address_index'`: address index (`0'`, `1'`, ...).
 
-```text
-stream = SHAKE256("BitAgile-KeyGen-v1" || suite_id_byte || alg_tag_byte || leaf_entropy_32)
-(pk, sk) = Suite::keygen_from_drbg(stream)
-```
+`leaf_entropy_32` is the 32-byte private key `ser256(k)` at the `address_index'` node.
 
-任何符合规范的实现对同一助记词与路径必须产出逐比特一致的 `(pk, sk)`，从而保证跨钱包恢复的 100% 确定性。
+### 3.2 Domain-Separated Seed Derivation and Standardized Keygen
 
-### 3.3 默认三叶平衡默克尔树布局
-对每个 `address_index'`，钱包默认构造一棵深度为 1 或 2 的霍夫曼最优默克尔树（高频低成本分支置于深度 1，低频逃生分支置于深度 2）：
+The domain-separated derivation is used **only** to produce a fixed-length seed for each algorithm. The seed is then passed to that algorithm's standardized seed-based key generation. BitAgile does not define its own keygen for any standardized algorithm.
 
 ```text
-                 [ P2MR Merkle Root M ]
-                    /              \
-         (深度 1: 日常主力叶)       [ Branch_Backup ]
-          0xc0 Schnorr (现阶段)       /            \
-          或 0xc2 FN-DSA (迁移后)  (深度 2: 正交主力)  (深度 2: 终极逃生)
-                                  0xc2 FN-DSA/ML-DSA  0xc4 SHRIMPS + 0xc6 STARK
+stream = SHAKE256("BitAgile-KeyGen-v1" || suite_id || alg_tag || leaf_entropy_32)
 ```
-- 在 `secp256k1` 处于 `S0` 安全期时，日常花费走深度 1 左叶，控制块仅 `1 + 32 = 33` 字节，总见证开销与传统单签几乎等价。
-- 当 `0xc0` 进入 `S2` 熔断后，钱包自动切入右子树深度 2 分支，控制块仅增加 32 字节（总 65 字节），收款地址 `M` 全程无需改变。
 
-## 4. 有状态哈希分支（`SHRIMPS`）防回滚工程约束
+- `"BitAgile-KeyGen-v1"` is the 18-byte ASCII string, without a length prefix or terminator.
+- `suite_id` is the one-byte `leaf_version` (`0xc2`, `0xc4`, or `0xc6`).
+- `alg_tag` is the one-byte registry value from §2.
 
-当唤醒 `0xc4` 中的有状态紧凑哈希签名（`SHRINCS` / `SHRIMPS`）时，一次性签名（WOTS+ / XMSS 子树）计数器的回滚重用会导致伪造风险。钱包必须执行以下四条强制安全策略：
+Each algorithm consumes `stream` from its start, as follows.
 
-1. **单地址单次花费原则（UTXO-Once Policy）**：钱包正常不会复用地址；只要每个 `address_index'` 仅花费一次，计数器恒为 `0`，从根源上消除状态同步问题。
-2. **多设备槽位硬隔离（`device_slot_id`）**：针对地址被外部重复打款的被动复用场景，启用 `SHRIMPS` 参数集（预设上限 `N_dev = 1024` 个独立设备槽位）。每台新初始化或从助记词恢复的钱包设备在首次解锁时随机生成并持久化唯一的 `device_slot_id in [0, 1023]`，不同设备各自拥有互不重叠的签名叶区间，无需跨设备同步状态。
-3. **先写状态后吐签名（Write-Ahead Monotonic Lock）**：`sign()` 接口必须在签名字节返回内存前，将单调递增的 `(address_index, device_slot_id, next_counter)` 通过原子 `fsync` 写入加密状态库并校验世代号（Generation UUID）。
-4. **状态丢失自动降级无状态路径**：若钱包检测到本地计数器数据库损坏或世代号校验失败，必须永久锁死该密钥的有状态紧凑路径，自动回退至同一密钥种子派生的无状态 `SLH-DSA` / `SHRINCS-Stateless`（约 5,777 B）路径花费，确保**状态丢失仅损失手续费效率，绝不损失资金安全**。
+| Algorithm | Seed taken from `stream` | Keygen |
+| :--- | :--- | :--- |
+| `0xc0` Schnorr | Not used. The BIP-340 secret key is `leaf_entropy_32` itself, which is a valid scalar by BIP-32 construction. | BIP-340 |
+| ML-DSA-44 / ML-DSA-65 | `ξ` = bytes `[0, 32)` | `ML-DSA.KeyGen_internal(ξ)` (FIPS 204) |
+| SLH-DSA-SHA2-128s (`n = 16`) | `SK.seed` = bytes `[0, 16)`, `SK.prf` = bytes `[16, 32)`, `PK.seed` = bytes `[32, 48)`, in that order | `slh_keygen_internal(SK.seed, SK.prf, PK.seed)` (FIPS 205) |
+| FN-DSA-512 / FN-DSA-1024 | 32-byte keygen seed = bytes `[0, 32)` | A single pinned reference FN-DSA keygen algorithm and implementation, with test vectors in `tests/vectors/` `[PENDING FIPS 206 FINAL]` |
+| SHRINCS / SHRIMPS | As many leading bytes as the referenced scheme specification defines for its seed inputs, in the order that specification gives | As defined by the referenced SHRINCS / SHRIMPS specification version `[PENDING SHRINCS/SHRIMPS BIP]` |
 
-## 5. 无感故障转移选择器（`FailoverSelector`）路由算法
+**FN-DSA note.** FIPS 206 is still a draft. FN-DSA keygen uses Gaussian sampling with floating-point arithmetic, and whether keygen is deterministic across implementations is implementation-defined. BitAgile therefore pins one named reference keygen and its test vectors. That implementation MUST use integer-only (emulated) floating-point arithmetic so that results are identical on every platform. Cross-wallet determinism of FN-DSA keys remains `[PENDING FIPS 206 FINAL]`. Until then, FN-DSA keys from BitAgile wallets might not be reproducible by a future FIPS 206 implementation.
 
-钱包在构造交易见证前，结合本地缓存并经多源开发者多签认证的**套件健康度策略清单（Suite Health Manifest）**执行确定性选路：
+**Determinism requirement.** Every conforming implementation MUST produce bit-identical `(pk, sk)` for the same mnemonic and path, so that recovery works across wallets.
 
-1. 枚举当前待花费 UTXO 默克尔树中的所有可用叶 `L_i`。
-2. 剔除当前网络状态下处于 `DisabledS2` 的叶。
-3. 若剩余可用叶包含 `ActiveS0` 分支，按预期虚拟字节成本 `vbytes(L_i) = (witness_bytes(L_i) + control_block_bytes(L_i)) / 4` 升序排列，若启用了批量 `STARK` 聚合服务且分摊后成本更低则优先路由至 `0xc6`，否则选择成本最低的 `ActiveS0` 叶。
-4. 若某 UTXO 仅剩 `IsolatedS1` 叶可用，钱包自动触发**“顺带自愈找零”**：正常满足用户的支付输出（若接收方已是合格 `P2MR` 地址），同时强制将找零输出构造为剔除了该 `S1` 脆弱算法的新一代三叶 `P2MR` 地址。
+### 3.3 Default Tree Layout
+
+For each `address_index'`, the wallet builds one of the trees below. Leaves that are spent often and cheaply sit at shallow depth; fallback leaves sit deeper. Control-block size is `1 + 32 * m` bytes (§1.2). Every leaf has `m >= 1`.
+
+**Default three-leaf tree** (no `0xc6` plugin enabled):
+
+```text
+                    [ P2MR Merkle root M ]
+                     /                  \
+      L1: 0xc0 Schnorr                  B1
+      depth 1, control block 33 B      /    \
+                         L2: 0xc2 lattice    L3: 0xc4 hash-only
+                         (FN-DSA / ML-DSA)   (SHRINCS / SHRIMPS / SLH-DSA)
+                         depth 2, 65 B       depth 2, 65 B
+```
+
+**Extended four-leaf tree** (only when the wallet has an enabled `0xc6` plugin): the `0xc4` slot becomes a branch that holds `0xc4` and `0xc6`.
+
+```text
+                    [ P2MR Merkle root M ]
+                     /                  \
+      L1: 0xc0 Schnorr                  B1
+      depth 1, control block 33 B      /    \
+                         L2: 0xc2 lattice    B2
+                         depth 2, 65 B      /    \
+                              L3: 0xc4 hash-only  L4: 0xc6 STARK_VM
+                              depth 3, 97 B       depth 3, 97 B
+```
+
+| Leaf | Default three-leaf tree | Extended four-leaf tree |
+| :--- | :--- | :--- |
+| `0xc0` | depth 1, 33 B | depth 1, 33 B |
+| `0xc2` | depth 2, 65 B | depth 2, 65 B |
+| `0xc4` | depth 2, 65 B | depth 3, 97 B |
+| `0xc6` | — | depth 3, 97 B |
+
+Spend-cost notes:
+
+- While `secp256k1` is in `S0` (or `S1`), day-to-day spends use the depth-1 `0xc0` leaf with a 33-byte control block. Day-to-day spends then cost almost the same as today. Compared with a `P2TR` key-path spend, the `0xc0` leaf adds the 34-byte leaf script and the 33-byte control block. That is about 69 extra witness bytes in total including length prefixes, or about 17 vB.
+- After `0xc0` reaches `S2`, the wallet switches to the depth-2 `0xc2` leaf. The control block grows by 32 bytes (to 65 B). The receive address `M` does not change.
+- **Post-migration layout**: new addresses generated after `0xc0` enters `S1` SHOULD place `0xc2` at depth 1 and the hash-only leaf (and `0xc6`, if enabled) at greater depth. Such trees still have to satisfy I2 (at least two orthogonal assumptions).
+
+## 4. Anti-Rollback Requirements for Stateful Hash Signatures (`SHRIMPS`)
+
+When the stateful compact hash signatures in `0xc4` (`SHRINCS` / `SHRIMPS`) are used, rolling back the one-time-signature counter (WOTS+ / XMSS subtrees) and reusing a one-time key allows forgery. Wallets MUST apply these four rules.
+
+1. **UTXO-once policy.** Wallets do not normally reuse addresses. If each `address_index'` is spent only once, the counter is always `0` and there is no state to synchronize.
+2. **Hard device-slot isolation (`device_slot_id`).** For passive reuse (a third party pays the same address again), the wallet uses the `SHRIMPS` parameter set with `N_dev = 1024` independent device slots. On first unlock, each newly initialized or restored wallet device generates a random, unique `device_slot_id in [0, 1023]` and persists it. Each device has its own non-overlapping range of signing leaves, so devices do not need to synchronize state.
+   - **`[OPEN ISSUE]`**: when `k` devices pick their slots at random, the chance that two of them collide is about `k^2 / 2048`. For two devices that is about 0.1%. A collision means one-time keys get reused. Slot allocation needs a collision-avoidance rule, for example assigning slots sequentially and recording them in the backup.
+3. **Write-ahead monotonic lock.** Before any signature bytes are returned to memory, `sign()` MUST atomically write the incremented `(address_index, device_slot_id, next_counter)` to the encrypted state store with `fsync`, and check the generation UUID.
+4. **Fall back to the stateless path if state is lost.** If the wallet detects that the local counter database is corrupt, or the generation check fails, it MUST permanently disable the stateful compact path for that key. It then spends through the stateless path derived from the same key seed: `SLH-DSA` or the `SHRINCS` stateless fallback (about 5,777 B[^shrincs]). That fallback must be reachable from the tree, either through the scheme's own stateless mode under the same public key (as in `SHRINCS`) or through a separate `SLH-DSA` leaf. **Losing state costs fee efficiency, never fund safety.**
+
+## 5. Transparent Failover Selector (`FailoverSelector`)
+
+Before building a witness, the wallet chooses a leaf deterministically. It uses a locally cached **Suite Health Manifest**, authenticated by a multisignature from several independent developer sources. The manifest is advisory: the lifecycle state that consensus enforces at the current height always takes precedence.
+
+1. List every available leaf `L_i` in the Merkle tree of the UTXO being spent.
+2. Drop leaves whose suite is currently `DisabledS2`.
+3. If any remaining leaf is `ActiveS0`, sort the leaves by expected virtual size, `vbytes(L_i) = (witness_bytes(L_i) + control_block_bytes(L_i)) / 4`, in ascending order. If a batch `STARK` aggregation service is enabled and its per-input cost is lower, route to `0xc6`. Otherwise pick the cheapest `ActiveS0` leaf.
+4. If a UTXO has only `IsolatedS1` leaves left, the wallet produces **self-healing change**. It pays the user's intended output as normal (if the recipient is already a qualifying `P2MR` address). It also forces the change output to a new-generation `P2MR` address whose tree leaves out the `S1` suite.

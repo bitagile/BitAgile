@@ -1,0 +1,5 @@
+{"file": ".trellis/tasks/12-09-p1-stark-feasibility-spike/design.md", "reason": "Binding shared conventions: layout, measurement protocol, results schema, handoff format"}
+{"file": ".trellis/tasks/12-09-p1-stark-feasibility-spike/prd.md", "reason": "Parent goals and go/no-go questions"}
+{"file": "docs/specs/02-lifecycle-circuit-breaker.md", "reason": "VCU budget (800 VCU = 4 ms per proof) and Seed-Lifting relation + prior-art numbers"}
+{"file": ".trellis/tasks/12-09-p0-english-specs-corrections/research/external-facts.md", "reason": "Sourced prior-art numbers (RISC Zero seed-knowledge PoC) and FIPS status"}
+{"file": ".trellis/tasks/12-09-p1a-zkvm-pq-sig-bench/handoff.md", "reason": "Harness built by P1a that this task extends"}
