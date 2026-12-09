@@ -6,7 +6,12 @@ BitAgile is **pre-release research software**. Nothing in this repository has be
 
 ## Reporting a vulnerability
 
-Report vulnerabilities **privately** through GitHub's private vulnerability reporting: the "Report a vulnerability" button on the repository's **Security** tab. Don't open public issues, pull requests, or discussions about a suspected vulnerability.
+Report vulnerabilities **privately**, by either channel:
+
+- **Email:** `security@bitagile.org`
+- **GitHub:** private vulnerability reporting, through the "Report a vulnerability" button on the repository's **Security** tab
+
+Don't open public issues, pull requests, or discussions about a suspected vulnerability.
 
 Please include:
 - the affected component (crate, spec section, or tool) and commit hash;
