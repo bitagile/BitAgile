@@ -11,7 +11,10 @@ Standalone RISC Zero workspace measuring the proving cost, proof size, verificat
 - **RISC Zero Guest Rust Toolchain**: `1.97.0` (`riscv32im-risc0-zkvm-elf`)
 - **Host Rust Toolchain**: `rustc 1.95.0`
 - **FIPS 204 Crate (shared identically across host and guest)**: RustCrypto `ml-dsa = "0.1.2"` (`#![no_std]`, `#![forbid(unsafe_code)]`, pure integer NTT verification)
-- **Proving Mode**: `ExternalProver` (`ipc`) delegating to the prebuilt `r0vm 3.1.0` binary installed by `rzup` (CPU proving under sandbox where Metal IOKit is unavailable; prebuilt macOS `r0vm` links `Metal.framework` by default, recorded in `accelerators` / `notes` per Phase 1 Design §3.8).
+- **Proving Mode**: `ExternalProver` (`ipc`) delegating to the prebuilt `r0vm 3.1.0` binary installed by `rzup`. All recorded measurements ran **CPU-only** inside the macOS sandbox (where Metal IOKit is unavailable); `accelerators` records only active guest precompiles (`none` or `keccak+sha2-precompile`), and `notes` explicitly records `prover=ipc(r0vm-3.1.0,cpu-only;metal-unavailable-in-sandbox)`.
+- **FRI & Soundness Parameters (Verified from Locked Crate Sources)**:
+  - `risc0-zkp 3.0.6` (`src/lib.rs:40-51`): `QUERIES = 50`, `INV_RATE = 4` (blowup $2^2$), `FRI_FOLD = 16` (`FRI_FOLD_PO2 = 4`), `FRI_MIN_DEGREE = 256`, `BabyBear` degree-4 extension.
+  - `risc0-zkp 3.0.6` (`src/prove/soundness.rs:25-30`) & `risc0-zkvm 3.1.0` (`src/host/server/prove/tests.rs:1100-1134`): at `DEFAULT_SEGMENT_LIMIT_PO2`, `toy_model_security = 97.14` bits (conjectured), `conjectured_strict = 74.88` bits, `proven = 41.57` bits.
 - **Commitment Hash Constraint (Design D6)**: In `risc0-zkvm 3.1.0`, `ProverOpts::composite().with_hashfn("sha-256")` panics with `provided ProverOpts has unsupported hashfn value of "sha-256"; supported hashfn values are: "poseidon2"`. Both `composite` and `succinct` receipts therefore use `poseidon2` commitments.
 
 ## 2. Acceleration Modes Measured (`PRD R4`)
