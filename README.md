@@ -2,6 +2,15 @@
 
 BitAgile is a protocol specification and reference middleware for cryptographic agility in Bitcoin. It is defined as a profile on top of BIP-360 (`P2MR`, Draft). A single activation soft fork introduces it. That fork defines the BitAgile leaf versions, `OP_CHECKAGILESIG`, `OP_STARK_VERIFY`, and the suite lifecycle state machine. After activation, new signature algorithms can be added as off-chain `0xc6` AIR/program plugins with no further consensus change. Suite deprecations (`S0 -> S1 -> S2`) are consensus-rule changes, scheduled through mechanisms that the activation fork pre-commits to. See [Spec 00 §2.1](./docs/specs/00-architecture-overview.md) for the exact list of what requires consensus changes.
 
+## Project Pledges
+
+- **No token, no fork, no protocol fees, no patents.** BitAgile proposes upgrades to Bitcoin. It is not a new coin and never will be.
+- **Upstream first.** We contribute to existing proposals (BIP-360, BIP-361) and credit prior art.
+- **Reproducible claims only.** Unmeasured or unsourced figures carry `[UNMEASURED]` or `[CITATION NEEDED]` tags.
+- **Open and disclosed.** Permissive licenses, open contribution under a DCO, and public funding and affiliation disclosure ([`docs/FUNDING.md`](./docs/FUNDING.md)).
+
+See [`docs/credibility-plan.md`](./docs/credibility-plan.md).
+
 ## Design Goals
 
 1. **Gradual post-quantum (PQC) migration with transparent failover.** BitAgile builds on the Witness v2 `Pay-to-Merkle-Root (P2MR)` output and on orthogonal key derivation from one mnemonic (`BIP-AgileHD`). Each receive address commits to several spend leaves that rely on orthogonal (independent hardness assumptions) cryptography: elliptic curve, structured lattice, hash-only signatures, and an optional STARK-virtualized leaf. Day-to-day spends use the cheapest leaf that is still safe. When a threat materializes, the wallet switches spend paths automatically. Users don't have to move UTXOs ahead of time or change addresses.
@@ -41,3 +50,9 @@ BitAgile/
 ## Status
 
 All specifications are drafts (`Draft v0.2.0`). Every performance and size figure that has not been measured or sourced carries an `[UNMEASURED — Phase 1]` or `[CITATION NEEDED]` tag. The Chinese-language originals of these documents remain available in git history.
+
+**Not for use with real funds.** Nothing here has been audited. P2MR outputs must not be created on mainnet before BIP-360 activates. See [`SECURITY.md`](./SECURITY.md).
+
+## License
+
+Code is dual-licensed under [MIT](./LICENSE-MIT) OR [Apache-2.0](./LICENSE-APACHE). Specifications and BIP drafts under `docs/` are licensed under [BSD-3-Clause](./docs/LICENSE-BSD-3-Clause). See [`LICENSE`](./LICENSE). Contributions require a DCO sign-off ([`CONTRIBUTING.md`](./CONTRIBUTING.md)). Participation is governed by the [Code of Conduct](./CODE_OF_CONDUCT.md).
