@@ -22,7 +22,9 @@
     "12-09-rl-lifecycle-bip-draft",
     "12-09-rm-exposure-scanner-cli",
     "12-09-r3-inquisition-research",
-    "12-09-r3-inquisition-deployment"
+    "12-09-r3-inquisition-deployment",
+    "12-09-rd1-exposure-dataset-pipeline",
+    "12-09-rd2-exposure-dashboard-site"
   ],
   "parent": null,
   "relatedFiles": [],

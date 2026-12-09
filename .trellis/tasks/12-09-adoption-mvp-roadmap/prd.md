@@ -16,6 +16,8 @@ Deliver the adoption components defined in `docs/roadmap.md` (Revision 1) so tha
 | `12-09-rm-exposure-scanner-cli` | C3a | — |
 | `12-09-r3-inquisition-research` | C4 | — |
 | `12-09-r3-inquisition-deployment` | C4 | `r3-inquisition-research` reviewed PASS; Sprint 1 s1a–s1d reviewed PASS |
+| `12-09-rd1-exposure-dataset-pipeline` | Influence flagship (dashboard data) | `rm-exposure-scanner-cli` reviewed PASS |
+| `12-09-rd2-exposure-dashboard-site` | Influence flagship (dashboard site) | — (uses a synthetic fixture until D1 data exists) |
 
 Related, but owned elsewhere: `12-09-s1d-bip360-conformance` (C1, under the Sprint 1 parent) and `12-09-p1-stark-feasibility-spike` (C5).
 

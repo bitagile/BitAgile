@@ -79,7 +79,9 @@ The protocol work (C2, C4) is a public good and is never monetized directly: no 
 | ├─ `12-09-rl-lifecycle-bip-draft` | C2 | Ready for Gemini |
 | ├─ `12-09-rm-exposure-scanner-cli` | C3a | Ready for Gemini |
 | ├─ `12-09-r3-inquisition-research` | C4 | Ready for Gemini |
-| └─ `12-09-r3-inquisition-deployment` | C4 | Placeholder; planned after the research task and Sprint 1 |
+| ├─ `12-09-r3-inquisition-deployment` | C4 | Placeholder; planned after the research task and Sprint 1 |
+| ├─ `12-09-rd1-exposure-dataset-pipeline` | Influence flagship ([`influence-plan.md`](./influence-plan.md) §3) | After Track M |
+| └─ `12-09-rd2-exposure-dashboard-site` | Influence flagship | Ready for Gemini (synthetic fixture) |
 
 ## 7. Risks
 

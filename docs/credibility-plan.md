@@ -1,7 +1,7 @@
 # BitAgile Credibility Plan
 
-- **Status**: Approved by the project owner, 2026-12-09. **M0 complete** (2026-12-09) (all decisions in §6 and §7 accepted as recommended)
-- **Related**: [`roadmap.md`](./roadmap.md) (Revision 1), [`outreach/delving-design-note.md`](./outreach/delving-design-note.md)
+- **Status**: Approved by the project owner, 2026-12-09 (all decisions in §6 and §7 accepted as recommended). **M0 complete** (2026-12-09)
+- **Related**: [`roadmap.md`](./roadmap.md) (Revision 1), [`influence-plan.md`](./influence-plan.md) (expands W5/W6), [`outreach/delving-design-note.md`](./outreach/delving-design-note.md)
 
 ## 1. Why credibility comes first
 
