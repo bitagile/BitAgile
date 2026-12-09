@@ -20,7 +20,7 @@ Sprint 1 builds only FIPS-final or BIP-final algorithms: `0xc0` Schnorr, `0xc2` 
 ## Functional Requirements
 
 1. **Workspace & Crate Initialization**:
-   - Create the root `Cargo.toml` with `exclude = ["research"]`, so the standalone Phase 1 spike projects are not captured (`resolver = "2"`, shared workspace dependencies: `sha2`, `sha3`, `hmac`, `subtle`, `zeroize`, `thiserror`, `hex`, `secp256k1`, plus pure-Rust PQC crates for `ML-DSA-44` and `SLH-DSA-SHA2-128s`).
+   - Create the root `Cargo.toml` with `exclude = ["research", "tools"]`, so the standalone Phase 1 spike projects and `tools/exposure-scanner` are not captured (`resolver = "2"`, shared workspace dependencies: `sha2`, `sha3`, `hmac`, `subtle`, `zeroize`, `thiserror`, `hex`, `secp256k1`, plus pure-Rust PQC crates for `ML-DSA-44` and `SLH-DSA-SHA2-128s`).
    - Create `crates/agile-primitives` exposing `suite`, `error`, `tagged_hash`, `schnorr_secp`, `lattice_pqc`, and `hash_slh`.
 2. **Core Domain Types & Trait (`src/suite.rs`)**:
    - `HardnessAssumption`: `EllipticCurveDlp`, `StructuredLattice`, `SymmetricHashOnly`, `StarkVirtualized`.

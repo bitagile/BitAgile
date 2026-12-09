@@ -1,0 +1,31 @@
+{
+  "id": "adoption-mvp-roadmap",
+  "name": "adoption-mvp-roadmap",
+  "title": "Adoption-oriented MVP roadmap (Revision 1)",
+  "description": "Parent for Roadmap R1 (docs/roadmap.md): adoption components C2 lifecycle BIP, C3a exposure scanner, C4 Inquisition deployment; owns cross-track integration.",
+  "status": "planning",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P0",
+  "creator": "isaac.liu",
+  "assignee": "isaac.liu",
+  "createdAt": "2026-12-09",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [
+    "12-09-rl-lifecycle-bip-draft",
+    "12-09-rm-exposure-scanner-cli",
+    "12-09-r3-inquisition-research",
+    "12-09-r3-inquisition-deployment"
+  ],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {}
+}

@@ -27,7 +27,7 @@ cargo test --workspace -- --nocapture
 
 ## Gemini handoff and Claude review (added 2026-12-09)
 
-- Children run in order: s1a, then s1b, then s1c. Each child starts only after Claude has written `review.md` with `PASS` for the previous child.
+- Children run in order: s1a, then s1b, then s1c and s1d (in parallel; their files don't overlap). s1d was added by Roadmap R1 (`docs/roadmap.md`). Each child starts only after Claude has written `review.md` with `PASS` for the previous child.
 - In the Gemini session, run `python3 ./.trellis/scripts/task.py start .trellis/tasks/<child>`, implement, then write `<child>/handoff.md` with the 7 sections defined in `.trellis/tasks/12-09-p1-stark-feasibility-spike/design.md` §6. Stop there and do not commit.
 - Claude reviews the handoff against the child's PRD acceptance criteria. Claude re-runs `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace`, then writes `<child>/review.md`.
 - Specs are at v0.2.0 (Phase 0 complete), so Sprint 1 no longer waits on Phase 0. It is independent of Phase 1.

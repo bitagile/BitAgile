@@ -2,7 +2,7 @@
 
 ## Ordered Implementation Checklist
 
-1. Create root `Cargo.toml` declaring workspace members `["crates/agile-primitives"]` and shared exact dependency versions (`sha2`, `sha3`, `hmac`, `subtle`, `zeroize`, `thiserror`, `rand_core`, `secp256k1`, `ml-dsa`, `slh-dsa`), plus `exclude = ["research"]`.
+1. Create root `Cargo.toml` declaring workspace members `["crates/agile-primitives"]` and shared exact dependency versions (`sha2`, `sha3`, `hmac`, `subtle`, `zeroize`, `thiserror`, `rand_core`, `secp256k1`, `ml-dsa`, `slh-dsa`), plus `exclude = ["research", "tools"]`.
 2. Implement `crates/agile-primitives/src/error.rs` (`PrimitiveError`) and `src/tagged_hash.rs` (`tagged_hash` + `keygen_seed_stream` returning a SHAKE256 reader for seed slices, per design §1).
 3. Implement `crates/agile-primitives/src/suite.rs` (`HardnessAssumption`, `SuiteLifecycleState`, `SecretKeyBytes` with `Zeroizing` and redacted `Debug`, `DerivedKeypair`, `SignContext`, `AgileCryptoSuite`).
 4. Implement `src/schnorr_secp.rs` (`0xc0` BIP-340 Schnorr keygen, deterministic auxiliary randomness from `SHAKE256(sk || sighash)`, and constant-time verification).

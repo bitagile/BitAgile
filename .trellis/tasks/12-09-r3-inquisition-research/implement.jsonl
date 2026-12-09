@@ -1,0 +1,5 @@
+{"file": "docs/roadmap.md", "reason": "Roadmap R1: components, gates, sequencing"}
+{"file": "docs/specs/01-bip-agile-p2mr-and-hd-wallet.md", "reason": "BIP-360 profile, leaf registry, control block rules"}
+{"file": "docs/specs/02-lifecycle-circuit-breaker.md", "reason": "Normative lifecycle rules, activation, rescue, VCU"}
+{"file": "docs/specs/04-mvp-engineering-spec.md", "reason": "FFI safety contract and MVP scope (Roadmap R1 note)"}
+{"file": ".trellis/tasks/12-09-p0-english-specs-corrections/research/external-facts.md", "reason": "Sourced facts on BIP-360/361, prior art, FIPS status"}

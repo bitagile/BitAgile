@@ -21,7 +21,8 @@
   "children": [
     "12-09-s1a-agile-primitives",
     "12-09-s1b-p2mr-hd-tree",
-    "12-09-s1c-counter-wal-failover-router"
+    "12-09-s1c-counter-wal-failover-router",
+    "12-09-s1d-bip360-conformance"
   ],
   "parent": null,
   "relatedFiles": [],

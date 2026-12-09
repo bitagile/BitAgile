@@ -8,6 +8,10 @@ BitAgile is a protocol specification and reference middleware for cryptographic 
 2. **Algorithm plug-ins after activation.** A fixed on-chain verifier for hash-based proofs (`OP_STARK_VERIFY`) turns new signature algorithms into off-chain arithmetic circuits (Algorithm-as-AIR plugins). Once the activation soft fork is in place, new algorithms can be deployed without another soft fork. The same verifier enables cross-input post-quantum signature aggregation (CISA-PQ). Exactly what a fixed verifier must take as input to accept arbitrary AIRs is still open; see Spec 03.
 3. **A non-confiscatory three-state circuit breaker (`S0 -> S1 -> S2`).** This addresses the weakest-link problem of a fungible currency. When any underlying algorithm shows a theoretical weakness or a practical break, drain-only isolation (S1) and then bare-signature disablement (S2) take it out of service. Holders keep a recovery path through an orthogonal leaf or through seed-preimage rescue (Seed-Lifting). The protocol never confiscates outputs that have a rescue path. The one stated exception is non-HD, randomly generated outputs whose public key is already exposed and that were not migrated before S2 (chiefly early `P2PK`). These are frozen at S2 because otherwise they would remain quantum-forgeable. See Spec 00, invariant I4, and Spec 02 §3.
 
+## Roadmap
+
+See [`docs/roadmap.md`](./docs/roadmap.md) (Revision 1: adoption-oriented MVP).
+
 ## Specification Index (`docs/specs/`)
 
 | Spec | Scope |
@@ -29,7 +33,8 @@ BitAgile/
 │   ├── agile-p2mr-wallet/     # BIP-AgileHD key tree, P2MR construction, transparent failover selector
 │   ├── stark-crypto-vm/       # Plonky3-based signature-circuit adapters and aggregation prover
 │   └── bitagile-ffi/          # C-FFI verification boundary for the Bitcoin Core hook
-├── bitcoin-core-hook/         # Minimal C++ Witness v2 verification and circuit-breaker patch (not yet initialized)
+├── inquisition/              # Bitcoin Inquisition (signet) patches: BIP-360 port, then BitAgile rules (not yet initialized)
+├── tools/                    # Standalone tools, e.g. exposure-scanner (not yet initialized)
 └── tests/                     # Deterministic test vectors and algorithm-compromise chaos scripts (not yet initialized)
 ```
 

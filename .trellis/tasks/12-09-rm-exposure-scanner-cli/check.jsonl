@@ -1,0 +1,3 @@
+{"file": ".trellis/tasks/12-09-rm-exposure-scanner-cli/design.md", "reason": "Classification table to check tests against"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Rust quality gates and secret hygiene"}
+{"file": ".trellis/tasks/12-09-rm-exposure-scanner-cli/prd.md", "reason": "Acceptance criteria to verify"}
