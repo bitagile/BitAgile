@@ -1,0 +1,31 @@
+{
+  "plonky3_rev": "0d803737b681774186cd283b1fd2d8e493655c82",
+  "verify_only_unstripped_bytes": 1203872,
+  "verify_only_stripped_bytes": 1028232,
+  "p3_crates_on_verify_path": {
+    "p3-air": 5659,
+    "p3-challenger": 4229,
+    "p3-commit": 1657,
+    "p3-dft": 2332,
+    "p3-field": 7665,
+    "p3-fri": 2848,
+    "p3-keccak": 1601,
+    "p3-keccak-air": 800,
+    "p3-koala-bear": 1218,
+    "p3-matrix": 2197,
+    "p3-maybe-rayon": 898,
+    "p3-mds": 590,
+    "p3-merkle-tree": 2300,
+    "p3-monty-31": 7503,
+    "p3-poseidon1": 646,
+    "p3-poseidon2": 448,
+    "p3-security": 3121,
+    "p3-sha256": 1616,
+    "p3-symmetric": 896,
+    "p3-uni-stark": 2930,
+    "p3-util": 2561
+  },
+  "total_p3_non_test_loc_all_3_hashes_plus_keccak_air": 53715,
+  "p3_verifier_infra_loc_excluding_keccak_air": 52915,
+  "p3_sha256_only_verifier_core_loc": 49630
+}

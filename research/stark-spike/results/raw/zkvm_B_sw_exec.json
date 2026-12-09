@@ -1,0 +1,9 @@
+{
+  "accelerators": "none",
+  "all_valid": true,
+  "bench_id": "B",
+  "journal_bytes": 517,
+  "n_items": 16,
+  "segments": 92,
+  "total_cycles": 89233448
+}

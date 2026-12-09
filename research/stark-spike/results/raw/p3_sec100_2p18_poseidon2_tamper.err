@@ -1,0 +1,1 @@
+TAMPER_REJECTED hash=poseidon2 offset=482078 len=642771 reason=verify: InvalidOpeningArgument(InputError(CapMismatch))

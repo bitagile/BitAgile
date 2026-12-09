@@ -1,0 +1,13 @@
+# Build directories
+**/target/
+
+# Large proof / receipt artifacts (> 1 MB rule from Phase 1 design §2)
+*.proof
+*.bin
+*.receipt
+results/raw/*.receipt
+results/raw/*.proof
+results/raw/*.seal
+
+# Temporary timing outputs
+results/raw/*.time.tmp
