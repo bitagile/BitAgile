@@ -86,5 +86,5 @@ Whichever option is chosen: register the trademark and domains to the holding en
 | Create a neutral GitHub organization and transfer this repository into it | project owner | ✅ done 2026-12-09: `github.com/bitagile/BitAgile` |
 | Enable GitHub private vulnerability reporting on the repository (Settings → Security) | project owner | ⏳ only available once the repository is public, so enable it immediately after publishing |
 | Publish a conduct/security contact address and update `SECURITY.md` and `CODE_OF_CONDUCT.md` | project owner + Claude | ✅ `security@bitagile.org` published 2026-12-09 |
-| Configure mail delivery for `bitagile.org` (MX records, SPF/DMARC) and confirm `security@bitagile.org` receives a test message | project owner | ⏳ **blocking for going public**: no MX record existed on 2026-12-09 |
-| Make the repository public | project owner | ⏳ PRs #1–#2 merged; waiting only on mail delivery for the security contact |
+| Configure mail delivery for `bitagile.org` (MX records, SPF/DMARC) and confirm `security@bitagile.org` receives a test message | project owner | ✅ done 2026-12-09: inbound MX via Hostinger, root SPF set, outbound via Resend (DKIM, `send.` subdomain), DMARC `p=none`; test message received |
+| Make the repository public | project owner | ⏳ ready: all prerequisites done |
