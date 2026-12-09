@@ -1,0 +1,33 @@
+{
+  "stack": "plonky3",
+  "stack_version": "0.8.0@0d803737",
+  "plonky3_rev": "0d803737b681774186cd283b1fd2d8e493655c82",
+  "field": "koala-bear",
+  "air": "keccak",
+  "air_width": 2633,
+  "log_rows": 20,
+  "rows": 1048576,
+  "num_permutations": 43690,
+  "hash": "sha256",
+  "fri_preset": "default",
+  "fri_params": "blowup=2^1;arity=2^3;q=87;qpow=16;bpow=10",
+  "fri_summary": {
+    "log_blowup": 1,
+    "max_log_arity": 3,
+    "num_queries": 87,
+    "query_pow_bits": 16,
+    "batch_pow_bits": 10,
+    "ldt_security_bits": 100,
+    "stark_conjectured_bits": 100,
+    "stark_proven_bits": 59
+  },
+  "runs": 3,
+  "prove_times_s": [
+    11.455206709,
+    14.93841275,
+    13.622184833
+  ],
+  "prove_median_s": 13.622184833,
+  "proof_bytes": 1215906,
+  "proof_sha256": "6f559093e1f8a4b51f3aaf7f2143cf417a3cd2f2bc953316db8e0ab1cc903ec7"
+}

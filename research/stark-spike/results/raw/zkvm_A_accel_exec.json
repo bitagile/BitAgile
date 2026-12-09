@@ -1,0 +1,9 @@
+{
+  "accelerators": "keccak+sha2-precompile",
+  "all_valid": true,
+  "bench_id": "A",
+  "journal_bytes": 37,
+  "n_items": 1,
+  "segments": 3,
+  "total_cycles": 2379692
+}
