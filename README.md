@@ -55,4 +55,7 @@ All specifications are drafts (`Draft v0.2.0`). Every performance and size figur
 
 ## License
 
-Code is dual-licensed under [MIT](./LICENSE-MIT) OR [Apache-2.0](./LICENSE-APACHE). Specifications and BIP drafts under `docs/` are licensed under [BSD-3-Clause](./docs/LICENSE-BSD-3-Clause). See [`LICENSE`](./LICENSE). Contributions require a DCO sign-off ([`CONTRIBUTING.md`](./CONTRIBUTING.md)). Participation is governed by the [Code of Conduct](./CODE_OF_CONDUCT.md).
+- **Code** (`crates/`, `tools/`, `research/`, `inquisition/`, `tests/`, and any other code) is dual-licensed under either the [MIT license](./LICENSE-MIT) or the [Apache License, Version 2.0](./LICENSE-APACHE), at your option.
+- **Specifications and BIP drafts** (`docs/`) are licensed under the [BSD 3-Clause License](./docs/LICENSE-BSD-3-Clause), following the bitcoin/bips convention.
+
+Unless you explicitly state otherwise, any contribution you intentionally submit for inclusion in this project is licensed as above, with no additional terms or conditions. Contributions require a DCO sign-off ([`CONTRIBUTING.md`](./CONTRIBUTING.md)). Participation is governed by the [Code of Conduct](./CODE_OF_CONDUCT.md).

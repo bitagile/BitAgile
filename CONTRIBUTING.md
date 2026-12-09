@@ -21,7 +21,7 @@ Use `git commit -s`. The project doesn't require a CLA.
 
 ## Licensing of contributions
 
-Code contributions are dual-licensed under MIT OR Apache-2.0. Contributions to specifications and BIP drafts under `docs/` are licensed under BSD-3-Clause. See `LICENSE`.
+Code contributions are dual-licensed under MIT OR Apache-2.0. Contributions to specifications and BIP drafts under `docs/` are licensed under BSD-3-Clause. See the License section of `README.md`.
 
 ## Workflow
 

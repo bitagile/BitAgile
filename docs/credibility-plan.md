@@ -1,6 +1,6 @@
 # BitAgile Credibility Plan
 
-- **Status**: Approved by the project owner, 2026-12-09 (all decisions in §6 and §7 accepted as recommended)
+- **Status**: Approved by the project owner, 2026-12-09. **M0 complete** (2026-12-09) (all decisions in §6 and §7 accepted as recommended)
 - **Related**: [`roadmap.md`](./roadmap.md) (Revision 1), [`outreach/delving-design-note.md`](./outreach/delving-design-note.md)
 
 ## 1. Why credibility comes first
@@ -33,7 +33,7 @@ Approved by the project owner on 2026-12-09 and published in `README.md` (Projec
 
 | Milestone | Contents | Exit criterion |
 | :--- | :--- | :--- |
-| **M0 — Foundations** | Choose the legal holder and GitHub org (§6). Secure domains. Add `LICENSE`, `CONTRIBUTING.md`, `SECURITY.md`, the no-token pledge, and the funding disclosure. Make the repository public. | Repo is public and licensed; owner has approved the pledges |
+| **M0 — Foundations** | Choose the legal holder and GitHub org (§6). Secure domains. Add license files, `CONTRIBUTING.md`, `SECURITY.md`, the no-token pledge, and the funding disclosure. Make the repository public. | Repo is public and licensed; owner has approved the pledges |
 | **M1 — First contact** | Post the Delving design note. Begin reviewing BIP-360/361 work. | At least 3 substantive replies from recognized contributors, whether they agree or disagree |
 | **M2 — Evidence** | Phase 1 results and go/no-go memo published. Sprint 1 crates released (pre-1.0) with BIP-360 conformance vectors. | A third party reproduces at least one benchmark or vector set |
 | **M3 — Upstream** | BIP-360 Inquisition PR opened. Lifecycle BIP draft posted to bitcoin-dev. | PR under active review; draft discussed on the list |
@@ -78,13 +78,13 @@ Whichever option is chosen: register the trademark and domains to the holding en
 | Item | Owner | Status |
 | :--- | :--- | :--- |
 | Legal holder: Option A (inside the current company) | project owner | ✅ decided |
-| Licenses: code MIT OR Apache-2.0; docs/BIPs BSD-3-Clause (`LICENSE`, `LICENSE-MIT`, `LICENSE-APACHE`, `docs/LICENSE-BSD-3-Clause`) | Claude | ✅ added |
+| Licenses: code MIT OR Apache-2.0; docs/BIPs BSD-3-Clause (`LICENSE-MIT`, `LICENSE-APACHE`, `docs/LICENSE-BSD-3-Clause`; the split is explained in `README.md` § License) | Claude | ✅ added |
 | `CONTRIBUTING.md` (DCO), `SECURITY.md`, `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `docs/FUNDING.md` | Claude | ✅ added |
 | No-token pledge and project pledges in `README.md` | Claude | ✅ added |
 | Register `bitagile.org` (primary) | project owner | ✅ done 2026-12-09 |
 | Register `bitagile.io` (defensive, optional); get a price quote for `bitagile.com` | project owner | ⏳ optional; `.io` was still unregistered on 2026-12-09 |
 | Create a neutral GitHub organization and transfer this repository into it | project owner | ✅ done 2026-12-09: `github.com/bitagile/BitAgile` |
-| Enable GitHub private vulnerability reporting on the repository (Settings → Security) | project owner | ⏳ only available once the repository is public, so enable it immediately after publishing |
+| Enable GitHub private vulnerability reporting on the repository (Settings → Security) | project owner | ✅ enabled 2026-12-09 |
 | Publish a conduct/security contact address and update `SECURITY.md` and `CODE_OF_CONDUCT.md` | project owner + Claude | ✅ `security@bitagile.org` published 2026-12-09 |
 | Configure mail delivery for `bitagile.org` (MX records, SPF/DMARC) and confirm `security@bitagile.org` receives a test message | project owner | ✅ done 2026-12-09: inbound MX via Hostinger, root SPF set, outbound via Resend (DKIM, `send.` subdomain), DMARC `p=none`; test message received |
-| Make the repository public | project owner | ⏳ ready: all prerequisites done |
+| Make the repository public | project owner | ✅ public 2026-12-09: `github.com/bitagile/BitAgile` |
