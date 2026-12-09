@@ -82,7 +82,7 @@ Whichever option is chosen: register the trademark and domains to the holding en
 | `CONTRIBUTING.md` (DCO), `SECURITY.md`, `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `docs/FUNDING.md` | Claude | ✅ added |
 | No-token pledge and project pledges in `README.md` | Claude | ✅ added |
 | Register `bitagile.org` (primary) and `bitagile.io` (defensive); get a price quote for `bitagile.com` | project owner | ⏳ manual |
-| Create a neutral GitHub organization (e.g. `bitagile`) and transfer this repository into it | project owner | ⏳ manual |
-| Enable GitHub private vulnerability reporting on the repository (Settings → Security) | project owner | ⏳ manual, after transfer |
+| Create a neutral GitHub organization and transfer this repository into it | project owner | ✅ done 2026-12-09: `github.com/bitagile/BitAgile` |
+| Enable GitHub private vulnerability reporting on the repository (Settings → Security) | project owner | ⏳ only available once the repository is public, so enable it immediately after publishing |
 | Publish a conduct/security contact address (e.g. `security@bitagile.org`) and update `SECURITY.md` and `CODE_OF_CONDUCT.md` | project owner + Claude | ⏳ after the domain is registered |
-| Make the repository public | project owner | ⏳ after PR #1 is merged and the items above are done |
+| Make the repository public | project owner | ⏳ PR #1 merged; waiting on this M0 PR, domains, and the security contact |
