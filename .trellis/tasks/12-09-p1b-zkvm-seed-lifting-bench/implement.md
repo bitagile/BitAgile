@@ -2,7 +2,16 @@
 
 Work in order. Each checkpoint must pass before you continue.
 
-1. **Prerequisite check**: confirm that P1a's `handoff.md` exists and is marked reviewed, and that `./research/stark-spike/run.sh a` still runs. If either fails, stop.
+1. **Prerequisite check**: confirm that P1a's `review.md` says **PASS** (its three requested changes, lockfiles, the `accelerators` label, and sourced security parameters, are done first), and that `./research/stark-spike/run.sh a` still runs. If either fails, stop.
+
+### Proving-device constraint (added 2026-12-09 after the P1a review)
+
+P1a measured RISC Zero 3.1.0 CPU-only proving inside the Gemini sandbox at about 10 kHz (~100–115 s per 2^20-cycle segment). The full Seed-Lifting relation (PBKDF2 with 2048 iterations plus secp256k1) is expected to need far more cycles than Benchmark B, so under those conditions every proving run would hit the 60-minute cap. Therefore:
+
+- **Gemini does**: the guest, the native reference, the executor-only runs with cycle counts for every variant, the negative test, and `run.sh c` wiring. Proving under the cap is attempted only for `C2-pbkdf-1` and `C2-pbkdf-64`.
+- **The project owner runs** the remaining proving variants **outside the sandbox with Metal enabled**, using the exact command Gemini writes into the handoff. Those rows are recorded with `device=metal` in the `accelerators` column, and CPU rows with `device=cpu`. Never mix the two in one row.
+- The handoff must include an estimated proving time per variant on CPU, derived from cycle counts and P1a's measured seconds per segment, labeled **estimated**.
+
 2. **Native reference first**
    - In the host, implement the full relation natively with standard crates (`bip39`, `bitcoin` or `bip32` + `k256`/`secp256k1`).
    - Add a test asserting the BIP-86 vector for `m/86'/0'/0'/0/0` from the "abandon … about" mnemonic.
