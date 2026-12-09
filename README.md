@@ -9,7 +9,7 @@ BitAgile is a protocol specification and reference middleware for cryptographic 
 - **Reproducible claims only.** Unmeasured or unsourced figures carry `[UNMEASURED]` or `[CITATION NEEDED]` tags.
 - **Open and disclosed.** Permissive licenses, open contribution under a DCO, and public funding and affiliation disclosure ([`docs/FUNDING.md`](./docs/FUNDING.md)).
 
-See [`docs/credibility-plan.md`](./docs/credibility-plan.md).
+See [`docs/credibility-plan.md`](./docs/credibility-plan.md) and [`docs/influence-plan.md`](./docs/influence-plan.md).
 
 ## Design Goals
 

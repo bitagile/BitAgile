@@ -10,6 +10,8 @@ This parent holds no code. Gemini implements each child, and Claude reviews it.
 | Track M — exposure scanner | now | `python3 ./.trellis/scripts/task.py start .trellis/tasks/12-09-rm-exposure-scanner-cli` |
 | Inquisition research | now | `python3 ./.trellis/scripts/task.py start .trellis/tasks/12-09-r3-inquisition-research` |
 | Inquisition deployment | not yet; Claude finishes planning it after the research task and Sprint 1 pass review | — |
+| Dashboard D2: site | now (synthetic fixture) | `python3 ./.trellis/scripts/task.py start .trellis/tasks/12-09-rd2-exposure-dashboard-site` |
+| Dashboard D1: dataset pipeline | after Track M review PASS | `python3 ./.trellis/scripts/task.py start .trellis/tasks/12-09-rd1-exposure-dataset-pipeline` |
 
 These three can run in parallel because their allowed paths don't overlap. In each Gemini session, start only that session's task.
 

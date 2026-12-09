@@ -1,0 +1,4 @@
+{"file": "docs/influence-plan.md", "reason": "Dashboard rules (§3) and tone/don'ts (§7)"}
+{"file": ".trellis/tasks/12-09-rm-exposure-scanner-cli/design.md", "reason": "Classification rules reused via exposure-core"}
+{"file": ".trellis/tasks/12-09-rd1-exposure-dataset-pipeline/design.md", "reason": "Dataset schema v1 contract (§4)"}
+{"file": ".trellis/tasks/12-09-rd1-exposure-dataset-pipeline/prd.md", "reason": "Acceptance criteria to verify"}
