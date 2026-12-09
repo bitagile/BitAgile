@@ -1,6 +1,6 @@
 # [Draft] BitAgile: a suite-generic lifecycle for retiring broken signature algorithms
 
-*Draft design note for Delving Bitcoin. Not posted. Feedback wanted.*
+*Draft design note for Delving Bitcoin. Not posted yet; ready for owner review. Feedback wanted.*
 
 ## TL;DR
 
@@ -12,7 +12,7 @@ The proposal has three parts:
 2. **A three-state lifecycle per suite**, `S0 Active → S1 Drain-only → S2 Disabled`, with a rescue path at S2.
 3. **An optional proof-verifier leaf (`0xc6`)** so that suites added later can arrive as proof-verified circuits instead of new opcodes. We consider this the most speculative part, and we are measuring it before we argue for it.
 
-The full specs are in `docs/specs/00`–`04`.
+The full specs (Draft v0.2.0), the roadmap, and the project pledges are public at https://github.com/bitagile/BitAgile. We are not proposing a token, a fork, protocol fees, or patents. The parts are written so that each one can be adopted on its own (see §5).
 
 ## 1. Multi-assumption P2MR outputs
 
@@ -21,11 +21,11 @@ BitAgile is a profile on top of BIP-360. It uses the same witness v2 output, `Ta
 | Leaf version | Suite | Assumption |
 | :--- | :--- | :--- |
 | `0xc0` | BIP-342 tapscript (Schnorr) | secp256k1 ECDLP |
-| `0xc2` | ML-DSA / FN-DSA via `OP_CHECKAGILESIG` | structured lattices |
-| `0xc4` | SHRINCS / SHRIMPS / SLH-DSA via `OP_CHECKAGILESIG` | hash functions only |
-| `0xc6` | proof-verified plugin via `OP_STARK_VERIFY` (optional) | hash functions only (FRI) |
+| `0xc2` | ML-DSA (FN-DSA once FIPS 206 is final) via `OP_CHECKAGILESIG` | structured lattices |
+| `0xc4` | SLH-DSA (SHRINCS / SHRIMPS once their BIP is final) via `OP_CHECKAGILESIG` | hash functions only |
+| `0xc6` | proof-verified plugin via `OP_STARK_VERIFY` (optional) | FRI hash assumptions plus whatever the verified scheme assumes |
 
-The default wallet tree has three leaves: Schnorr at depth 1, and lattice and hash-only at depth 2. While secp256k1 is healthy, spends use the depth-1 Schnorr leaf, which costs about 17 vB more than a P2TR key-path spend (leaf script plus a 33-byte control block). If secp256k1 is disabled, the wallet spends the depth-2 leaf of the same output. The address stays the same, and nothing had to be moved in advance. All keys come from one BIP-39 seed through an all-hardened path. That path only supplies seeds to the standard FIPS 204/205 seed-based keygen functions.
+The default wallet tree has three leaves: Schnorr at depth 1, and lattice and hash-only at depth 2. While secp256k1 is healthy, spends use the depth-1 Schnorr leaf, which costs about 17 vB more than a P2TR key-path spend (leaf script plus a 33-byte control block). If secp256k1 is disabled, the wallet spends the depth-2 leaf of the same output. The address stays the same, and nothing had to be moved in advance. All keys come from one BIP-39 seed through a standard BIP-32 path that uses hardened derivation only. That path only supplies seeds to the standard FIPS 204/205 seed-based keygen functions.
 
 Tree construction enforces that the leaves span at least two assumptions. A tree made only of lattice leaves is rejected.
 
@@ -62,6 +62,15 @@ If neither the rescue proof nor batch aggregation gets within our limits, we wil
 
 It is not "forkless". It requires one activation soft fork: the BitAgile leaf versions, `OP_CHECKAGILESIG`, `OP_STARK_VERIFY` (if kept), and the lifecycle rules. Each state transition is itself a consensus rule change, scheduled by mechanisms that activation fork defines. The claim is narrower: after activation, retiring a suite does not need a new BIP, and (if `0xc6` survives) neither does adding one.
 
+## 5. Adopting the parts separately
+
+Each part is meant to be useful even if the others are rejected:
+
+- **Wallet SDK.** Rust crates that also have a plain-BIP-360 profile and are tested against BIP-360's own vectors. Useful even if no BitAgile leaf version is ever adopted.
+- **Lifecycle rules.** These will be written up as a standalone BIP draft that applies to any suite, secp256k1 included. We see it as a framework BIP-361 could be expressed in, not a competitor to it.
+- **Migration tooling.** An offline exposure scanner that reports which coins have public keys already on chain. Useful whichever output type is chosen in the end.
+- **Inquisition.** We intend to port BIP-360 itself to Bitcoin Inquisition first, as a contribution independent of BitAgile, and only then prototype the BitAgile rules on top.
+
 ## Open questions
 
 1. Should the lifecycle be generic across suites, or should each sunset get its own BIP, as BIP-361 does for secp256k1?
@@ -70,9 +79,12 @@ It is not "forkless". It requires one activation soft fork: the BitAgile leaf ve
 4. For `0xc6`: is any STARK verifier acceptable in consensus, and is a zkVM program-hash design more or less reviewable than a fixed-shape AIR?
 5. Does the orthogonality invariant belong in consensus, or only in wallet policy?
 
-We plan to prototype on Bitcoin Inquisition (signet).
+Specs, roadmap, and measurements as they land: https://github.com/bitagile/BitAgile
 
 ## References
+
+- BitAgile specs (Draft v0.2.0): https://github.com/bitagile/BitAgile/blob/main/docs/specs/00-architecture-overview.md
+- BitAgile roadmap: https://github.com/bitagile/BitAgile/blob/main/docs/roadmap.md
 
 - BIP-360 (Draft): https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki
 - BIP-361 (Draft): https://github.com/bitcoin/bips/blob/master/bip-0361.mediawiki
