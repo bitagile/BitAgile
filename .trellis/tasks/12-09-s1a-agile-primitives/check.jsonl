@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/backend/index.md", "reason": "Backend quality check verification gates"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Forbidden patterns, determinism, and 4-tier testing requirements"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Zero-panic verifier and deterministic error precedence checks"}
+{"file": ".trellis/spec/backend/logging-guidelines.md", "reason": "Secret redaction and silent consensus verifier audit rules"}
+{"file": "docs/specs/04-mvp-engineering-spec.md", "reason": "Sprint 1 acceptance criteria verification"}

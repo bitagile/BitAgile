@@ -1,0 +1,9 @@
+{"file": ".trellis/spec/backend/index.md", "reason": "Backend pre-development checklist and quality gates"}
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Cargo workspace crate boundaries and dependency DAG"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Typed thiserror domains and panic-free verifier/FFI rules"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Zero-float verifiers, constant-time checks, and secret zeroization"}
+{"file": "docs/specs/01-bip-agile-p2mr-and-hd-wallet.md", "reason": "BIP-AgileHD derivation and Witness v2 P2MR wire/tree specification"}
+{"file": "docs/specs/04-mvp-engineering-spec.md", "reason": "Phase 1 MVP Rust trait contracts and Sprint 1 acceptance gates"}
+{"file": ".trellis/spec/backend/database-guidelines.md", "reason": "Atomic fsync WAL and SHRIMPS counter anti-rollback rules"}
+{"file": ".trellis/spec/backend/logging-guidelines.md", "reason": "Redacted structured tracing rules for wallet router"}
+{"file": "docs/specs/02-lifecycle-circuit-breaker.md", "reason": "S0/S1/S2 circuit breaker drain-only and VCU accounting rules"}

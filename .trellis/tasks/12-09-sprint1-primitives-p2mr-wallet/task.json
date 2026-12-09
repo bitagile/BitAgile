@@ -1,0 +1,30 @@
+{
+  "id": "sprint1-primitives-p2mr-wallet",
+  "name": "sprint1-primitives-p2mr-wallet",
+  "title": "Sprint 1: Orthogonal Crypto Primitives and BIP-AgileHD P2MR Wallet Core",
+  "description": "Parent task owning Sprint 1 architectural requirements, child-task map, and cross-crate integration acceptance gates for agile-primitives and agile-p2mr-wallet.",
+  "status": "planning",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P0",
+  "creator": "isaac.liu",
+  "assignee": "isaac.liu",
+  "createdAt": "2026-12-09",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [
+    "12-09-s1a-agile-primitives",
+    "12-09-s1b-p2mr-hd-tree",
+    "12-09-s1c-counter-wal-failover-router"
+  ],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {}
+}
