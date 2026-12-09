@@ -9,7 +9,26 @@ Work in order. Each checkpoint must pass before you continue.
 P1a measured RISC Zero 3.1.0 CPU-only proving inside the Gemini sandbox at about 10 kHz (~100–115 s per 2^20-cycle segment). The full Seed-Lifting relation (PBKDF2 with 2048 iterations plus secp256k1) is expected to need far more cycles than Benchmark B, so under those conditions every proving run would hit the 60-minute cap. Therefore:
 
 - **Gemini does**: the guest, the native reference, the executor-only runs with cycle counts for every variant, the negative test, and `run.sh c` wiring. Proving under the cap is attempted only for `C2-pbkdf-1` and `C2-pbkdf-64`.
-- **The project owner runs** the remaining proving variants **outside the sandbox with Metal enabled**, using the exact command Gemini writes into the handoff. Those rows are recorded with `device=metal` in the `accelerators` column, and CPU rows with `device=cpu`. Never mix the two in one row.
+- **The project owner runs** the remaining proving variants on a **Google Colab GPU (CUDA)** using a notebook Gemini prepares (see "Colab GPU proving" below). Rows are labeled `device=cuda`, `device=metal`, or `device=cpu` in the `accelerators` column. Never mix devices in one row.
+
+### Colab GPU proving (owner decision, 2026-12-09)
+
+RISC Zero 3.x has a `cuda` cargo feature (implies `prove`; requires the CUDA toolkit, which Colab GPU runtimes ship with). Gemini builds the pieces; the owner runs them in Colab.
+
+- **Host feature.** Add a host cargo feature `cuda` that enables `risc0-zkvm/cuda` and proves **in-process** (`default_prover()` with the local prover), not through the `r0vm` IPC client used in P1a. Record `prover_backend=local-cuda` in the raw prove JSON. The default build (no feature) must stay exactly as in P1a.
+- **Device selection.** `run.sh` reads `PROVER_DEVICE` (`cpu` default, `cuda`, `metal`) and passes it into the row's `accelerators` column as `;device=<x>`, and the GPU model into `hardware` (e.g. `Colab NVIDIA L4 24GB + <CPU model>`, from `nvidia-smi --query-gpu=name,memory.total --format=csv,noheader`).
+- **Notebook.** `research/stark-spike/colab/bitagile_stark_spike.ipynb`, with these cells in order:
+  1. Print `nvidia-smi`, `nvcc --version`, CPU model, RAM. Fail early if no GPU.
+  2. Install Rust via rustup and the RISC Zero toolchain via `rzup` at **exactly** the version pinned in `zkvm/Cargo.lock` (3.1.0 unless P1a's lockfile says otherwise).
+  3. Anonymous `git clone https://github.com/bitagile/BitAgile` and `git checkout <commit>` (a form field; default = the P1b commit). No GitHub credentials in the notebook.
+  4. Optional: mount Google Drive and set `CARGO_TARGET_DIR` there so the long CUDA kernel build is cached across sessions.
+  5. `cargo build --release -p host --features cuda`.
+  6. Executor-only sanity run for `C1-seed` (must match the native Q).
+  7. Prove variants from cheapest to most expensive with the 60-minute cap per run: B (16× ML-DSA-44, composite + succinct), then C2-pbkdf-512, C1-seed, C2-mnemonic. Each run appends its row immediately so a disconnect doesn't lose earlier rows.
+  8. Zip `results/results.csv` rows produced in this session, `results/raw/*` logs, and the **succinct receipts** (for verification on the Mac) into one archive and offer it for download.
+- **GPU memory.** If proving runs out of GPU memory (likely on a 16 GB T4), retry with a smaller segment size (`segment_limit_po2` 19, then 18) and record the value in `notes`. Prefer an L4 or A100 runtime if available.
+- **Verification stays on the reference Mac.** Verifier time and RSS are consensus-relevant and must be measured on the same machine as P1a: the owner runs `host verify <receipt>` (via `run.sh`'s verify path) on the downloaded succinct receipts. Proving rows record Colab hardware; verifying rows record the Mac.
+- **Caveat to carry into P1d.** A data-center GPU is not a consumer laptop. Colab times show whether Seed-Lifting proving is *feasible at all*; they don't answer the PRD's "≤ 10 min on a consumer laptop" question. Seed-ownership proofs must be generated where the seed lives (the holder's own machine), never by a service.
 - The handoff must include an estimated proving time per variant on CPU, derived from cycle counts and P1a's measured seconds per segment, labeled **estimated**.
 
 2. **Native reference first**
