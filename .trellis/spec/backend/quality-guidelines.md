@@ -29,7 +29,7 @@ BitAgile operates at the intersection of post-quantum cryptography, STARK proof 
 
 - **Secret Zeroization**: Wrap master seeds, secret keys, and DRBG intermediate buffers in `zeroize::Zeroizing` or `#[derive(Zeroize, ZeroizeOnDrop)]`.
 - **Non-Malleable Canonical Encodings**: Reject non-canonical field elements (`val >= PRIME`), oversized compact-size varints, or trailing unused bytes in witness/proof payloads so third parties cannot mutate `wtxid`.
-- **2D DoS Accounting (`WU` + `VCU`)**: Every verification routine must return or account for its deterministic Verification Cost Units (`10 VCU` Schnorr / FN-DSA-512, `15 VCU` ML-DSA-44, `40 VCU` SHRIMPS, `400 VCU` `OP_STARK_VERIFY`), enforcing the `80,000 VCU` block ceiling.
+- **2D DoS Accounting (`WU` + `VCU`)**: Every verification routine must return or account for its deterministic Verification Cost Units (`10 VCU` Schnorr / FN-DSA-512, `15 VCU` ML-DSA-44, `60 VCU` SHRIMPS / SHRINCS, `800 VCU` `OP_STARK_VERIFY` `[UNMEASURED — Phase 1]`), enforcing the `80,000 VCU` block ceiling (1 VCU = 5 µs worst case; Spec 02 §4 is the source of truth).
 
 ---
 

@@ -1,0 +1,4 @@
+{"file": ".trellis/tasks/12-09-p1-stark-feasibility-spike/prd.md", "reason": "Parent goals and go/no-go questions"}
+{"file": ".trellis/tasks/12-09-p1-stark-feasibility-spike/design.md", "reason": "Binding shared conventions: layout, measurement protocol, results schema, handoff format"}
+{"file": "docs/specs/02-lifecycle-circuit-breaker.md", "reason": "VCU budget (800 VCU = 4 ms per proof) and Seed-Lifting relation + prior-art numbers"}
+{"file": "docs/specs/03-stark-crypto-vm.md", "reason": "STARK profile, limits, and verifier-architecture options being measured"}

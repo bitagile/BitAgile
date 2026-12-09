@@ -2,10 +2,14 @@
 
 ## Goal & User Value
 
-Initialize the BitAgile Cargo workspace and deliver `crates/agile-primitives`, providing a unified, deterministic, zero-float-verifier Rust interface (`AgileCryptoSuite`) wrapping three mathematically orthogonal signature families:
-1. `0xc0` Classical Elliptic Curve (`secp256k1` BIP-340 Schnorr)
-2. `0xc2` Structured Lattice PQC (`FN-DSA-512` and `ML-DSA-44`)
-3. `0xc4` Pure Symmetric-Hash PQC (`SHRIMPS` multi-device stateful compact hash signature + `SLH-DSA-SHA2-128s` stateless fallback)
+Initialize the BitAgile Cargo workspace and deliver `crates/agile-primitives`. It provides a unified, deterministic Rust interface (`AgileCryptoSuite`), with no floating point in verification, that wraps three signature families resting on independent (orthogonal) hardness assumptions:
+1. `0xc0` classical elliptic curve: `secp256k1` BIP-340 Schnorr
+2. `0xc2` structured lattice PQC: `ML-DSA-44` (FIPS 204)
+3. `0xc4` symmetric-hash-only PQC: `SLH-DSA-SHA2-128s` (FIPS 205, stateless)
+
+## Scope decision (user, 2026-12-09): narrow Sprint 1
+
+Sprint 1 builds only FIPS-final or BIP-final algorithms: `0xc0` Schnorr, `0xc2` ML-DSA-44, and `0xc4` SLH-DSA-SHA2-128s. **FN-DSA-512** (FIPS 206 is still a draft) and **SHRIMPS/SHRINCS** (Blockstream's BIP is still a draft) are **deferred** to a follow-up task, opened once their specs are final. Do not implement a home-made stateful hash scheme. The `alg_tag` registry values for the deferred suites stay reserved, as in Spec 01 §2.
 
 ## Background & Confirmed Facts
 
@@ -16,25 +20,32 @@ Initialize the BitAgile Cargo workspace and deliver `crates/agile-primitives`, p
 ## Functional Requirements
 
 1. **Workspace & Crate Initialization**:
-   - Create root `Cargo.toml` (`resolver = "2"`, shared workspace dependencies: `sha2`, `sha3`, `hmac`, `subtle`, `zeroize`, `thiserror`, `hex`, `secp256k1`, plus pure-Rust PQC crates for `FN-DSA-512`, `ML-DSA-44`, and `SLH-DSA-SHA2-128s`).
-   - Create `crates/agile-primitives` exposing `suite`, `error`, `tagged_hash`, `schnorr_secp`, `lattice_pqc`, and `hash_shrimps`.
+   - Create the root `Cargo.toml` with `exclude = ["research"]`, so the standalone Phase 1 spike projects are not captured (`resolver = "2"`, shared workspace dependencies: `sha2`, `sha3`, `hmac`, `subtle`, `zeroize`, `thiserror`, `hex`, `secp256k1`, plus pure-Rust PQC crates for `ML-DSA-44` and `SLH-DSA-SHA2-128s`).
+   - Create `crates/agile-primitives` exposing `suite`, `error`, `tagged_hash`, `schnorr_secp`, `lattice_pqc`, and `hash_slh`.
 2. **Core Domain Types & Trait (`src/suite.rs`)**:
    - `HardnessAssumption`: `EllipticCurveDlp`, `StructuredLattice`, `SymmetricHashOnly`, `StarkVirtualized`.
    - `SuiteLifecycleState`: `ActiveS0`, `IsolatedS1`, `DisabledS2`.
-   - `SignContext`: encapsulates `sighash: [u8; 32]` and optional stateful hash parameters `(device_slot_id: u16, monotonic_counter: u32)` or explicit `ForceStatelessFallback`.
+   - `SignContext`: encapsulates `sighash: [u8; 32]` and an optional `stateful: Option<StatefulParams>` slot (`device_slot_id: u16`, `monotonic_counter: u32`). It is reserved for the deferred stateful suites and is `None` for every Sprint 1 suite.
    - `AgileCryptoSuite` trait exposing: `suite_id() -> u8`, `alg_tag() -> u8`, `assumption() -> HardnessAssumption`, `vcu_cost() -> u32`, `derive_keypair_from_entropy(leaf_entropy: &[u8; 32]) -> Result<DerivedKeypair, PrimitiveError>`, `pk_commitment(pk: &[u8]) -> Result<[u8; 32], PrimitiveError>`, `sign(sk: &SecretKeyBytes, ctx: &SignContext) -> Result<Vec<u8>, PrimitiveError>`, `verify(pk: &[u8], sighash: &[u8; 32], sig: &[u8]) -> Result<(), PrimitiveError>`, and `estimated_witness_bytes() -> usize`.
 3. **Domain-Separated Deterministic Keygen & Tagged Hashes**:
    - Implement BIP-340-style `tagged_hash(tag: &[u8], payload: &[u8]) -> [u8; 32]` (`SHA256(SHA256(tag) || SHA256(tag) || payload)`).
-   - Expand `leaf_entropy` through `SHAKE256("BitAgile-KeyGen-v1" || suite_id || alg_tag || leaf_entropy)` so identical entropy yields byte-identical keypairs across runs and architectures.
+   - Implement Spec 01 §3.2 (v0.2.0) exactly.
+     - `stream = SHAKE256("BitAgile-KeyGen-v1" || suite_id || alg_tag || leaf_entropy_32)` produces **seeds only**, and each seed goes to the algorithm's standardized seed-based keygen:
+       - ML-DSA: `KeyGen_internal(ξ = stream[0..32])`
+       - SLH-DSA-SHA2-128s: `SK.seed = stream[0..16]`, `SK.prf = stream[16..32]`, `PK.seed = stream[32..48]`
+     - Schnorr does **not** use the stream. Its BIP-340 secret key is `leaf_entropy_32` itself.
+     - **Do not** pass a SHAKE-backed `CryptoRng` into ML-DSA or SLH-DSA keygen. Use their seed-based entry points.
+   - Identical entropy must yield byte-identical keypairs across runs and architectures.
+   - Add known-answer tests against the official FIPS 204/205 KAT vectors, so that seed handling demonstrably matches the standard.
 4. **Orthogonal Suite Implementations**:
    - `SchnorrSecp256k1Suite` (`suite_id = 0xc0`, `alg_tag = 0x00`, `10 VCU`, `32 B` x-only pk, `64 B` BIP-340 deterministic signature).
-   - `FnDsa512Suite` (`suite_id = 0xc2`, `alg_tag = 0x01`, `10 VCU`, `897 B` pk, `666 B` padded/canonical signature) and `MlDsa44Suite` (`suite_id = 0xc2`, `alg_tag = 0x03`, `15 VCU`, `1,312 B` pk, `2,420 B` signature).
-   - `ShrimpsHybridHashSuite` (`suite_id = 0xc4`, `alg_tag = 0x11`, `40 VCU`): commits both a multi-device WOTS+/XMSS stateful root (`N_dev = 1024` device slots) and an `SLH-DSA-SHA2-128s` stateless public key into a compact 48-byte composite public key; verifies either a compact stateful signature header (`mode = 0x00`) or a stateless `SLH-DSA-SHA2-128s` fallback signature (`mode = 0x01`, `7,856 B` payload).
+   - `MlDsa44Suite` (`suite_id = 0xc2`, `alg_tag = 0x03`, `15 VCU`, `1,312 B` pk, `2,420 B` signature, deterministic signing).
+   - `SlhDsaSha2_128sSuite` (`suite_id = 0xc4`, `alg_tag = 0x12`, provisional `60 VCU` `[UNMEASURED — Phase 1]` per Spec 02 §4 note, `32 B` pk, `7,856 B` signature, deterministic signing variant).
 
 ## Acceptance Criteria
 
 1. `cargo build --workspace`, `cargo fmt --all -- --check`, and `cargo clippy --workspace --all-targets -- -D warnings` succeed cleanly.
-2. For each of the 4 implemented concrete suites (`SchnorrSecp256k1Suite`, `FnDsa512Suite`, `MlDsa44Suite`, `ShrimpsHybridHashSuite` in both stateful and stateless modes):
+2. For each of the 4 implemented concrete suites (`SchnorrSecp256k1Suite`, `MlDsa44Suite`, `SlhDsaSha2_128sSuite`):
    - Determinism test: calling `derive_keypair_from_entropy` twice with the same `[u8; 32]` produces identical `(pk, sk)`.
    - Round-trip test: `sign` followed by `verify` returns `Ok(())`.
    - Bit-flip & malleability test: flipping any bit in `pk`, `sighash`, or `sig`, or appending a trailing `0x00` byte to `sig`, returns `Err(PrimitiveError::VerificationFailed)` or `Err(PrimitiveError::MalformedSignature)`.

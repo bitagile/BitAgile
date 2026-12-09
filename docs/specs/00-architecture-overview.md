@@ -1,76 +1,137 @@
-# Spec 00: BitAgile 总体架构与生态互补规范
+# Spec 00: BitAgile Architecture Overview and Prior Art
 
-- **状态**: Draft v0.1.0
-- **更新日期**: 2026-12-09
-- **适用范围**: BitAgile 全栈协议与 MVP 参考实现
+- **Status**: Draft v0.2.0
+- **Updated**: 2026-12-09
+- **Scope**: The BitAgile protocol stack and the MVP reference implementation
 
-## 1. 背景与核心问题陈述
+## 1. Background and Problem Statement
 
-比特币现行所有权认证完全绑定在 `secp256k1` 椭圆曲线离散对数难题（ECDSA 与 Schnorr）之上。面对密码学相关量子计算机（CRQC，运行 Shor 算法）与 AI 辅助经典/量子密码分析加速的双重冲击，现有公链抗量子升级方案普遍存在三大结构性缺陷：
+Ownership of bitcoin is currently authenticated entirely by the elliptic-curve discrete logarithm problem on `secp256k1` (ECDSA and Schnorr). Two threats bear on this: a cryptographically relevant quantum computer (CRQC) running Shor's algorithm, and faster classical or quantum cryptanalysis, possibly AI-assisted. Existing post-quantum upgrade proposals for public blockchains tend to share three structural weaknesses.
 
-1. **“一次性替换”假设脆弱**：绝大多数提案仅规划从 `secp256k1` 向某一种后量子算法做单次硬编码迁移。然而新型结构化格密码、多变量密码或同源密码在长期对抗中同样可能暴露代数降维弱点；依赖耗时 3 至 5 年社会共识的传统共识软分叉新增操作码，无法跑赢突发密码学破译窗口。
-2. **“木桶短板效应”未闭环**：在同质化资产网络中，单纯引入更强的新签名算法并不会提升全网安全下界——只要旧算法仍被允许无限制签名花费，全网安全假设便退化为“旧算法 **与** 新算法同时安全”。反之，粗暴一刀切禁用旧算法则会永久冻结未及时响应用户的合法资产。
-3. **见证体积膨胀与用户迁移阻力**：主流 NIST 后量子签名体积是 Schnorr（64 B）的 10 至 120 倍（FN-DSA-512 约 666 B，ML-DSA-44 达 2,420 B，SLH-DSA-128s 高达 7,856 B）。若要求所有用户在威胁来临前主动搬迁 UTXO 并立即承担高昂手续费，迁移率将极其低下。
+1. **The "replace once" assumption is fragile.** Most proposals plan a single hard-coded migration from `secp256k1` to one post-quantum algorithm. Structured lattices, multivariate schemes, and isogeny-based schemes may also turn out to have exploitable algebraic structure over the long term. Adding a new opcode by soft fork for each algorithm takes years of social coordination (an estimate, not a measurement), which may be slower than a sudden cryptanalytic break.
+2. **The weakest-link problem is left open.** On a network whose coins are fungible, adding a stronger signature algorithm does not raise the network's security floor. As long as the old algorithm can still sign spends without restriction, the network is only as secure as the old algorithm **and** the new one together. Disabling the old algorithm outright, on the other hand, would permanently freeze the coins of holders who did not migrate in time.
+3. **Witness size and migration friction.** NIST post-quantum signatures are roughly 10 to 120 times the size of a 64 B Schnorr signature: FN-DSA-512 is about 666 B (FIPS 206 draft), ML-DSA-44 is 2,420 B (FIPS 204), and SLH-DSA-SHA2-128s is 7,856 B (FIPS 205). If every user must move their UTXOs before a threat arrives and pay these fees immediately, migration rates are likely to be low.
 
-**BitAgile 的核心使命**：在不破坏比特币现行交易序列化帧、UTXO 模型、区块头与 P2P 传输协议的前提下，在底层加密原语与共识层之间构建**密码学敏捷调度层（Cryptographic Agility Layer）**，实现“日常零额外开销无感预埋、破译告警平滑熔断切流、未来新算法免共识分叉持续热补强”。
+**BitAgile's goal.** BitAgile adds a **cryptographic agility layer** between the signature primitives and the consensus rules. It does not change the transaction serialization, the UTXO model, the block header, or the P2P protocol. Its aims are: no extra cost for day-to-day spends while the backup leaves stay dormant; transparent failover when a suite is put under the circuit breaker; and, after one activation soft fork, the ability to add new algorithms without further forks.
 
-## 2. 五大架构不变量（Design Invariants）
+## 2. Design Invariants
 
-所有子模块设计与代码实现必须严格满足以下五个不变量：
+Every module and implementation must satisfy these five invariants.
 
-- **I1 · 外部协议零破坏（Wire-Protocol Preservation）**：复用 SegWit Witness 版本扩展机制（Witness v2）与 Tapscript 控制块结构，不修改交易二进制外框、区块头格式、工作量证明（SHA-256d）与货币发行上限。
-- **I2 · 正交数学假设冗余（Orthogonal Assumption Diversity）**：任何符合 BitAgile 标准的默认钱包输出，其默克尔花费树内必须至少包含**两类数学困难问题完全正交**的花费分支（例如“结构化格密码 + 纯对称哈希签名”，或“经典椭圆曲线 + 纯对称哈希 + STARK 虚拟化分支”），杜绝单一代数结构崩溃导致资金锁死。
-- **I3 · 免分叉前向扩展性（Forkless Forward Extensibility）**：链上共识层通过一次软分叉固化极简对称哈希证明验证微内核（`OP_STARK_VERIFY`）后，未来新增任何密码学签名方案均以链下电路字节码（AIR）形式接入，**零节点共识代码变更**。
-- **I4 · 非没收式短板切除（Non-Confiscatory Deprecation）**：任何受损算法的退役必须经过“常态激活（`S0`）→ 单向迁出隔离（`S1`）→ 裸签名熔断（`S2`）”状态机，并在 `S2` 阶段保留正交默克尔分支或零知识助记词种子原像救援（`Seed-Lifting`）通道，任何阶段均不没收或永久锁死合法持有者资金。
-- **I5 · 终端用户零感知故障转移（Zero-Friction User Experience）**：多算法密钥簇由单一 BIP-39 助记词确定性派生；底层算法切换与故障降级由钱包路由层自动完成，收款地址（`bc1z...`）在算法切换前后保持不变。
+- **I1 · Wire-Protocol Preservation.** BitAgile reuses the SegWit witness-version mechanism (Witness v2, as defined by BIP-360 `P2MR`) and the Tapscript-style control block. It does not change the transaction serialization, the block header, proof of work (SHA-256d), or the supply cap.
+- **I2 · Orthogonal Assumption Diversity.** Every default BitAgile wallet output must commit, in its Merkle spend tree, to spend leaves that rely on **at least two orthogonal (independent hardness assumptions)** problems. Examples: "structured lattice + hash-only signature", or "elliptic curve + hash-only signature + STARK-virtualized leaf". This prevents a single algebraic break from locking funds. A `0xc6` (STARK-virtualized) leaf relies on the collision resistance of the proof system's hash function **and** on the hardness assumption of the signature scheme its AIR verifies. It counts as orthogonal to another leaf only if that underlying assumption differs.
+- **I3 · Fork-Free Forward Extensibility after Activation.** One activation soft fork fixes a minimal hash-based proof verifier (`OP_STARK_VERIFY`) in consensus. After that, new signature schemes can be added as off-chain circuits (AIRs) bound to `0xc6` leaves, with **no further consensus change** for each new algorithm. This holds only within the limits of the verifier profile chosen in Spec 03 §2–§3 (`[DECIDED IN PHASE 1]`). §2.1 lists what still requires consensus changes.
+- **I4 · Non-Confiscatory Deprecation, with one stated exception.** Retiring a compromised suite must go through the state machine "Active (`S0`) → drain-only isolation (`S1`) → bare-signature disablement (`S2`)". At `S2`, an output keeps a spend path if it has either an unaffected orthogonal leaf in its `P2MR` tree or a seed-preimage rescue (Seed-Lifting) path. The protocol never confiscates or permanently locks an output that has such a rescue path.
+  - **Exception (frozen at `S2`).** Some outputs are non-HD and randomly generated, with a public key that is already exposed on chain and no hash preimage upstream of the private key. This is chiefly early `P2PK` outputs. If such outputs are not migrated through Commit-Delay-Reveal before `S2`, they are frozen at `S2`.
+  - **Rationale.** These outputs have no knowledge asymmetry that a quantum attacker lacks. Left spendable, they would stay forgeable by anyone with a CRQC, and through fungibility a forged spend harms every holder. BIP-361 likewise leaves `P2PK` outside its rescue protocol and defers it to a separate "Hourglass" BIP. See Spec 02 §3 for the rescue protocol and the Commit-Delay-Reveal migration window.
+- **I5 · Transparent Failover for End Users.** All suite key clusters derive deterministically from one BIP-39 mnemonic. The wallet routing layer switches suites and handles degradation automatically. A receive address (`bc1z...`) stays the same across suite switches, as long as its tree still contains a leaf that is allowed under the current lifecycle state.
 
-## 3. 分层系统架构
+### 2.1 What Requires Consensus Changes
+
+BitAgile is not "forkless". The table below lists each kind of change and what it needs at the consensus level.
+
+| Change | Consensus requirement |
+| :--- | :--- |
+| BIP-360 `P2MR` (Witness v2 output type) | A soft fork of its own (BIP-360, Draft). BitAgile depends on it and does not define it. |
+| **BitAgile activation** | **One soft fork.** It assigns meaning to leaf versions `0xc2`, `0xc4`, and `0xc6`. It defines `OP_CHECKAGILESIG` (with its initial `alg_tag` set) and `OP_STARK_VERIFY` (with the `BA-STARK-v1` verifier profile). It introduces the verification-cost (`VCU`) budget and the per-suite lifecycle state machine (Spec 02 §2). It also pre-commits the transition mechanisms: the version-bits deployment format and the canary challenge parameters (Spec 02 §2.2). |
+| A suite moving `S0 → S1` (drain-only isolation) | A consensus-rule tightening: outputs are restricted and the `sigops` surcharge applies. It is scheduled by a version-bits deployment in the format pre-committed by the activation fork. Each deployment needs miner signaling, and nodes need software that knows its parameters. |
+| A suite moving `S1 → S2` (bare-signature disablement) | A consensus-rule tightening: bare-signature spends are rejected. It happens at a height fixed when the `S1` deployment locks in (scheduled sunset). Alternatively, the canary challenge fast-track triggers it automatically after its buffer period. The canary path needs no new node software, because the activation fork already committed to its parameters. |
+| A new signature algorithm as a `0xc6` AIR/program plugin | **None**, within the limits of the verifier profile (Spec 03 §2–§3, `[DECIDED IN PHASE 1]`). |
+| A new natively verified `alg_tag` under `0xc2` or `0xc4` | A new soft fork. |
+| A change to the `BA-STARK-v1` profile (field, hash, proof-size cap) | A new soft fork, which introduces a new profile or leaf version. |
+| Giving meaning to a reserved leaf version (`0xc8`–`0xfe`) | A new soft fork. |
+
+## 3. Layered Architecture
 
 ```text
 +-------------------------------------------------------------------------+
-| 应用与钱包层 (BIP-AgileHD Wallet & Policy Router)                        |
-|  - 单一 BIP-39 种子正交派生 (secp256k1 / FN-DSA / ML-DSA / SHRIMPS / VK) |
-|  - 订阅算法健康度清单 (S0/S1/S2)，自动选择当前安全且见证字节最小的花费叶 |
-|  - 有状态哈希签名 (SHRIMPS) 防回滚加密计数器管理                         |
+| Application and wallet layer (BIP-AgileHD wallet and policy router)      |
+|  - Orthogonal derivation from one BIP-39 seed                            |
+|    (secp256k1 / FN-DSA / ML-DSA / SHRIMPS / VK)                          |
+|  - Follows the Suite Health Manifest (S0/S1/S2); picks the cheapest      |
+|    leaf that is currently allowed                                        |
+|  - Anti-rollback counter management for stateful hash signatures         |
 +------------------------------------+------------------------------------+
-                                     | 构建标准 SegWit Witness v2 见证栈
+                                     | builds a standard Witness v2 witness stack
                                      v
 +-------------------------------------------------------------------------+
-| 敏捷见证容器与熔断路由层 (Witness v2 P2MR & Lifecycle Circuit Breaker)   |
-|  - 输出格式: OP_2 <32-byte Merkle Root> (无链上裸公钥暴露)                |
-|  - 控制块路由: 利用 Tapscript leaf_version 偶数槽位分发不同验证套件      |
-|  - 状态机守卫: 校验输入所属 leaf_version 在当前高度的 S0/S1/S2 准入规则   |
+| Witness container and lifecycle routing layer                            |
+| (BIP-360 P2MR + BitAgile lifecycle circuit breaker)                      |
+|  - Output: OP_2 <32-byte Merkle root> (no bare public key on chain)      |
+|  - Control block dispatches on leaf_version to the verification suite    |
+|  - Lifecycle guard: checks the leaf_version's S0/S1/S2 rules at the      |
+|    current height                                                        |
 +-----------+------------------------+------------------------+-----------+
             | 0xc0 / 0xc2            | 0xc4                   | 0xc6
             v                        v                        v
 +-----------------------+ +----------------------+ +----------------------+
-| 原生高速签名引擎       | | 纯哈希终极逃生引擎    | | STARK 密码学虚拟微内核|
-| - 0xc0: Schnorr/ECDSA | | - SHRIMPS (多端有状态)| | - 固定链上 FRI 验证核 |
-| - 0xc2: FN-DSA/ML-DSA | | - SHRINCS 无状态回退  | | - 链下热插拔新算法AIR |
-|   (格密码日常主力)     | | - 仅依赖 SHA-256 假设 | | - 跨输入签名聚合 & 救援|
+| Native signature      | | Hash-only fallback   | | STARK verifier       |
+| engines               | | engine               | | - Fixed on-chain FRI |
+| - 0xc0: Schnorr       | | - SHRIMPS (multi-    | |   verifier           |
+|   (BIP-342)           | |   device, stateful)  | | - Off-chain AIR      |
+| - 0xc2: FN-DSA/ML-DSA | | - SHRINCS stateless  | |   plugins            |
+|   (lattice, primary   | |   fallback           | | - Cross-input        |
+|   PQ suite)           | | - SHA-256 only       | |   aggregation; rescue|
 +-----------------------+ +----------------------+ +----------------------+
 ```
 
-## 4. 与比特币生态现有提案的互补边界
+## 4. Prior Art and Relationship
 
-BitAgile 并非另起炉灶替代社区既有成果，而是将分散的单点提案整合为闭环系统：
+BitAgile does not replace existing community work. It combines several separate proposals into one system. **What BitAgile adds is the integration:** a lifecycle state machine that applies to any suite, the orthogonality invariant (I2), and multi-assumption `P2MR` leaf trees under one address. It did not invent P2MR, legacy-signature sunsets, hash-based Bitcoin signatures, or Seed-Lifting.
 
-| 关联提案 / 项目 | 社区当前定位 | BitAgile 的集成与扩展方式 |
+Items marked *reported* come from secondary sources and have not been checked against a primary source.
+
+| Work | Status / summary | Relationship to BitAgile |
 | :--- | :--- | :--- |
-| **BIP-360 (`P2MR`)** | 定义移除裸公钥路径的 Witness v2 默克尔根地址容器，暂未绑定具体签名算法 | 直接采用 `P2MR` 的 32 字节脚本树根承诺格式，在其之上定义多正交叶编排规范与 `leaf_version` 套件注册表 |
-| **Blockstream `SHRINCS` / `SHRIMPS`** | 基于纯 SHA-256 假设的紧凑有状态/无状态混合哈希签名 | 将其纳入 `0xc4` 纯哈希终极保底槽位；平时休眠规避状态同步负担，仅在椭圆曲线与格密码同时告警时唤醒 |
-| **NIST `FN-DSA` (FIPS 206) / `ML-DSA` (FIPS 204)** | 标准化无状态格密码签名（验证极快，无状态回滚风险） | 将其纳入 `0xc2` 无状态抗量子主力槽位（软件钱包优选紧凑 `FN-DSA`，无浮点单元硬件钱包优选整数 `ML-DSA`） |
-| **BIP-361 (Legacy Signature Sunset)** | 针对 `secp256k1` 的单次分阶段淘汰时间表 | 抽象泛化为通用的三态熔断状态机，不仅适用于淘汰 `secp256k1`，同样适用于未来任何一代抗量子算法的平滑退场 |
-| **ZK-STARK Aggregation / Seed-Lifting** | 零知识跨输入签名压缩与遗留助记词救援构想 | 统一收敛进 `0xc6` (`OP_STARK_VERIFY`) 微内核，一举三得：新算法免分叉虚拟化、后量子签名体积聚合压缩、遗留裸公钥资产救援 |
+| **BIP-360 (`P2MR`)** [1] | Draft, consensus soft fork; assigned 2024-12-18, latest version 0.12.1 (2026-07-24). Witness v2 output that commits to a 32-byte script-tree Merkle root with no key-path spend. Only leaf version `0xc0` is defined; unknown leaf versions succeed unconditionally, which leaves room for upgrades. It protects against long-exposure attacks. Short-exposure (mempool) protection still needs PQ signatures, which BIP-360 does not define. | The base layer. BitAgile is a **profile on top of BIP-360**: same output format, leaf hashing, and control block (Spec 01 §1). It adds only the semantics of new leaf versions (`0xc2`, `0xc4`, `0xc6`). |
+| **BIP-361 (Post-Quantum Migration and Legacy Signature Sunset)** [2] | Draft, consensus soft fork; assigned 2026-02-11. Phase A forbids sending to quantum-vulnerable scripts about 160,000 blocks (~3 years) after activation. Phase B, at a flag-day height, requires legacy ECDSA/Schnorr spends to use a quantum-safe rescue protocol based on proving knowledge of a hardened-derivation parent (ZK-STARK and commit/reveal are both discussed). The BIP's own timing for Phase B is inconsistent: the abstract says about 5 years after activation, the table 2 years after Phase A. `P2PK` is deferred to a separate "Hourglass" BIP. It depends on a PQ signature BIP that has not yet been written. | BIP-361 already pairs freezing with ZK rescue. Its Phase A corresponds roughly to drain-only isolation (S1); its Phase B corresponds roughly to bare-signature disablement (S2) with rescue. BitAgile generalizes this from `secp256k1` to **any** suite, including future PQ suites, and adds the canary challenge fast-track (Spec 02 §2.2). |
+| **SHRINCS / SHRIMPS** (Blockstream; Jonas Nick et al.) [3][4][5] | Hash-based signatures relying only on SHA-256. SHRINCS is stateful with a static stateless fallback; a draft BIP and `OP_CHECKSHRINCS` exist. SHRIMPS supports multiple stateful devices. Published sizes depend on parameters (see Spec 01 §2). | Occupies the hash-only `0xc4` slot. It stays dormant in normal operation and is used when both the elliptic-curve and lattice suites are under the circuit breaker. |
+| **NIST FIPS 204 (ML-DSA), FIPS 205 (SLH-DSA), FIPS 206 (FN-DSA)** | FIPS 204 and 205 are final (August 2024). FIPS 206 is **draft only**; final publication is *reported* as expected late 2026 to early 2027, and its parameters and encodings may change. | ML-DSA and FN-DSA occupy the stateless lattice `0xc2` slot. SLH-DSA is the stateless hash-based fallback inside `0xc4`. Deterministic keygen follows the standardized seed-based interfaces (Spec 01 §3.2). |
+| **Seed-ownership ZK recovery demos (Seed-Lifting)** [6][7][8] | bitcoin-dev, April 2026: "Post-Quantum BIP-86 Recovery via zk-STARK Proof of BIP-32 Seed Knowledge". It uses the risc0 zkVM and builds on a 2023 seed-lifting paper `[CITATION NEEDED]`. *Reported* figures for the unoptimized proof of concept on an Apple M4 Max: **~1.7 MB proof, ~55 s to prove, ~1.8 s to verify**. Project Eleven (with Jim Posen) *reportedly* released a recovery prototype in July 2026 that excludes pre-2012 wallets. EIP-8425 (Ethereum) describes a similar seed-to-account recovery proof, *reported* at about 222 KB. | The basis for BitAgile's seed-preimage rescue (Seed-Lifting, Spec 02 §3). BitAgile did not invent this technique. The reported proof size is about 26× the `MAX_STARK_PROOF_BYTES = 65,536` cap in Spec 03 §2.1. The reported verify time is about 360× the ≤ 5 ms target in Spec 04. Phase 1 must show that these gaps can be closed. |
+| **Project Eleven** | Quantum-readiness research and tooling for Bitcoin (*reported*). | Related research. See also the recovery prototype above. |
+| **Bitcoin Inquisition** | A signet for prototyping proposed consensus changes. | The planned testbed for the BitAgile activation soft fork, after Regtest (Spec 04). |
+| **OP_CAT / STARK verification in Script** | Ongoing discussion and prototypes of verifying STARK proofs in Bitcoin Script, for example the StarkWare / Bitcoin Wildlife Sanctuary work. Status not verified here. | Alternative route to on-chain STARK verification. BitAgile instead proposes a dedicated opcode (`OP_STARK_VERIFY`) with a fixed profile and a bounded verification cost. |
 
-## 5. 威胁模型与安全边界
+## 5. Threat Model and Security Boundaries
 
-1. **量子算力威胁（Shor & Grover）**：
-   - 假设攻击者拥有可运行 Shor 算法的 CRQC，能够在多项式时间内从链上任意已暴露的椭圆曲线公钥反推私钥（包括历史复用地址及交易广播后驻留内存池的短时暴露公钥）。
-   - 假设 Grover 算法对对称哈希仅提供平方根加速，256 位 SHA-256 / Blake3 仍具备至少 128 位量子原像抗性。
-2. **经典与 AI 辅助密码分析威胁**：
-   - 假设未来任意具有特殊代数结构的新型公钥算法（如特定环上的结构化格 NTRU / Module-LWE、超奇异同源或多元二次方程组）均存在被突发数学突破降维打击的可能。
-   - 系统安全性下界严格锚定在**纯对称哈希函数（SHA-256）原像与碰撞抗性**之上：即便所有代数结构公钥算法全军覆没，`0xc4`（纯哈希签名）与 `0xc6`（基于纯哈希 FRI 的 STARK 证明核）依然完好无损。
-3. **节点拒绝服务（DoS）与状态回滚攻击**：
-   - 恶意构造超大见证或高复杂度证明企图耗尽全节点 CPU/内存的行为，由双维动态 `sigops` 权重预算与固定上限证明尺寸严格拦截（详见 `Spec 02` 与 `Spec 03`）。
-   - 多端恢复备份引发的有状态哈希一次性密钥重用风险，由 `BIP-AgileHD` 设备槽位隔离（`SHRIMPS`）与本地单调计数器状态锁拦截（详见 `Spec 01`）。
+1. **Quantum attacks (Shor and Grover).**
+   - The attacker is assumed to have a CRQC that runs Shor's algorithm and can recover the private key from any elliptic-curve public key exposed on chain in polynomial time. This includes keys on reused addresses and keys exposed briefly while a spend waits in the mempool.
+   - Grover's algorithm is assumed to give only a square-root speedup against symmetric hash functions, so 256-bit SHA-256 and BLAKE3 retain at least 128 bits of quantum preimage resistance.
+2. **Classical and AI-assisted cryptanalysis.**
+   - Any public-key scheme with special algebraic structure is assumed to be at risk of a sudden mathematical break. This includes structured lattices over specific rings (NTRU / Module-LWE), supersingular isogenies, and multivariate quadratic systems.
+   - The system's security floor rests on **the preimage and collision resistance of a symmetric hash function (SHA-256)**. If every algebraic public-key scheme fails, `0xc4` (hash-only signatures) still holds. A `0xc6` leaf also still holds, provided the AIR it binds verifies a hash-based signature scheme, since the FRI-based STARK verifier relies only on hash assumptions. A `0xc6` leaf whose AIR verifies an algebraic scheme is only as strong as that scheme (see I2).
+3. **Node denial of service and state rollback.**
+   - Oversized witnesses or expensive proofs aimed at exhausting a full node's CPU or memory are bounded by the two-dimensional verification budget (witness weight plus `VCU`) and by fixed proof-size limits. See Spec 02 §4 and Spec 03 §2.1.
+   - Reuse of one-time keys in stateful hash signatures after a multi-device restore or a backup rollback is prevented by `BIP-AgileHD` device-slot isolation (`SHRIMPS`) and the local monotonic counter lock. See Spec 01 §4.
+
+## 6. Terminology
+
+These terms are used consistently across all BitAgile documents.
+
+| Term | Meaning |
+| :--- | :--- |
+| weakest-link problem | On a fungible network, security is set by the weakest signature algorithm that consensus still accepts. |
+| orthogonal (independent hardness assumptions) | Two leaves are orthogonal if breaking one leaf's hardness assumption does not break the other's. |
+| circuit breaker | The per-suite lifecycle mechanism (`S0 → S1 → S2`) that restricts and then disables a compromised suite. |
+| drain-only isolation (S1) | A suite may still sign spends, but every non-`OP_RETURN` output of such a transaction must be Witness v2+ (`P2MR`). |
+| bare-signature disablement (S2) | Consensus rejects every spend path that relies on the suite's bare signature. Only orthogonal leaves or rescue proofs remain. |
+| seed-preimage rescue (Seed-Lifting) | A zero-knowledge proof that the spender knows the hash preimage (BIP-39 seed / BIP-32 hardened parent) from which an exposed key was derived. |
+| transparent failover | The wallet switches spend leaves automatically, without the user changing addresses or moving funds in advance. |
+| Algorithm-as-AIR | Verification of a signature algorithm expressed as an off-chain arithmetic circuit (AIR), checked on chain by `OP_STARK_VERIFY`. |
+| canary challenge | A cryptographic challenge instance committed in consensus parameters. A valid on-chain solution to it triggers the fast-track move to `S2`. |
+| Suite Health Manifest | A signed, wallet-side list of the current lifecycle state of each suite. It is advisory, and the consensus state always takes precedence. |
+| self-healing change | When a spend uses an `S1` leaf, the wallet sends change to a new `P2MR` address whose tree leaves out the `S1` suite. |
+
+## 7. References
+
+1. BIP-360, "Pay to Merkle Root (P2MR)", Draft. https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki
+2. BIP-361, "Post-Quantum Migration and Legacy Signature Sunset", Draft. https://github.com/bitcoin/bips/blob/master/bip-0361.mediawiki
+3. Blockstream, "SHRINCS: 324-byte stateful post-quantum signatures with static backups". https://blog.blockstream.com/shrincs-324-byte-stateful-post-quantum-signatures-with-static-backups/
+4. Blockstream, "OP_CHECKSHRINCS: a hash-based signature opcode for post-quantum Bitcoin". https://blog.blockstream.com/op_checkshrincs-a-hash-based-signature-opcode-for-post-quantum-bitcoin/
+5. Blockstream, "SHRIMPS: 2.5 KB post-quantum signatures across multiple stateful devices". https://blog.blockstream.com/shrimps-2-5-kb-post-quantum-signatures-across-multiple-stateful-devices/
+6. bitcoin-dev mailing list, "Post-Quantum BIP-86 Recovery via zk-STARK Proof of BIP-32 Seed Knowledge", April 2026. https://groups.google.com/g/bitcoindev/c/Q06piCEJhkI
+7. EIP-8425 assets (Ethereum seed-to-account recovery proof). https://eips.ethereum.org/assets/eip-8425/
+8. 2023 "seed lifting" paper. `[CITATION NEEDED]`
+9. NIST FIPS 204, "Module-Lattice-Based Digital Signature Standard" (ML-DSA), August 2024.
+10. NIST FIPS 205, "Stateless Hash-Based Digital Signature Standard" (SLH-DSA), August 2024.
+11. NIST FIPS 206 (FN-DSA), draft. Not final at the time of writing.

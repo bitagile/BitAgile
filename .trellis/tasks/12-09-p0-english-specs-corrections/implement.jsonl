@@ -1,0 +1,7 @@
+{"file": "docs/specs/00-architecture-overview.md", "reason": "Source spec to translate; R2.1 forkless framing, R2.2 I4 exception, R2.9 prior art"}
+{"file": "docs/specs/01-bip-agile-p2mr-and-hd-wallet.md", "reason": "Source spec to translate; R2.4 BIP-360 hashing, R2.5 seed-based keygen, R2.6 tree layout, R2.8 SHRINCS sizes"}
+{"file": "docs/specs/02-lifecycle-circuit-breaker.md", "reason": "Source spec to translate; R2.2 cross-ref, R2.3 VCU contradiction"}
+{"file": "docs/specs/03-stark-crypto-vm.md", "reason": "Source spec to translate; R2.7 universal verifier, R2.8 unmeasured claims"}
+{"file": "docs/specs/04-mvp-engineering-spec.md", "reason": "Source spec to translate; keep trait/FFI contracts consistent with R2 edits"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Keep terminology and contracts consistent across the five specs"}
+{"file": ".trellis/tasks/12-09-p0-english-specs-corrections/research/external-facts.md", "reason": "Sourced external facts (BIP-360/361 exact rules, Seed-Lifting prior-art numbers, SHRINCS sizes, FIPS status); sub-agents have no web access"}
