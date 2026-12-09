@@ -1,0 +1,26 @@
+{
+  "bench_id": "A",
+  "variant": "mldsa44_1x_composite_sw",
+  "stack": "risc0-zkvm",
+  "stack_version": "3.1.0",
+  "prover_backend": "ipc",
+  "proof_kind": "composite",
+  "hash_in_commitments": "poseidon2",
+  "n_items": 1,
+  "total_cycles": 6291456,
+  "user_cycles": 5580925,
+  "paging_cycles": 285025,
+  "reserved_cycles": 425506,
+  "segments": 6,
+  "runs": 1,
+  "prove_times_s": [
+    608.750981125
+  ],
+  "prove_median_s": 608.750981125,
+  "proof_bytes": 1688390,
+  "seal_only_bytes": 1687080,
+  "journal_bytes": 37,
+  "receipt_sha256": "d76cfd1e8722b98f9f6330dd4c44003057433ac67254a92b8813864b05644d1e",
+  "native_mldsa44_witness_bytes_per_input": 3732,
+  "accelerators": "none"
+}

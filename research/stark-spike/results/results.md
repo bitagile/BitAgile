@@ -1,0 +1,50 @@
+# Phase 1 STARK Feasibility Spike — Measured Results
+
+Generated automatically from `results/results.csv` by `gen_report.py`.
+- `verifier_peak_rss_mib` reports **net** verifier peak RSS above the `noop` baseline (`raw_peak_rss_mib - verifier_baseline_rss_mib`); raw RSS is also logged in `notes`.
+- Spec 03 / Spec 02 reference targets: `MAX_STARK_PROOF_BYTES = 65,536 B`, verify time `<= 4.0 ms`, verifier memory `<= 4.0 MiB`.
+
+## 1. RISC Zero zkVM Benchmarks (`A`: 1x ML-DSA-44, `B`: 16x ML-DSA-44)
+
+| Bench | Variant | Kind | Accel | Items | Total Cycles | Prove (s) | Verify (ms) | Proof+Journal (B) | Journal (B) | Net Verifier RSS (MiB) | Baseline RSS (MiB) | Hash | Claimed Sec (bits) |
+| :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- | ---: |
+| `A` | `mldsa44_1x_composite_sw` | `composite` | `none (r0vm-metal-default)` | 1 | 6,291,456 | 608.751 | 81.183 | 1,688,390 | 37 | 6.61 | 2.39 | `poseidon2` | 98 (conjectured, risc0-v3.1 default) |
+| `A` | `mldsa44_1x_succinct_sw` | `succinct` | `none (r0vm-metal-default)` | 1 | 6,291,456 | 617.921 | 10.374 | 223,300 | 37 | 2.31 | 2.39 | `poseidon2` | 98 (conjectured, risc0-v3.1 default) |
+| `A` | `mldsa44_1x_composite_accel` | `composite` | `keccak+sha2-precompile+metal(r0vm-default)` | 1 | 3,145,728 | 346.749 | 49.791 | 1,067,425 | 37 | 5.23 | 2.39 | `poseidon2` | 98 (conjectured, risc0-v3.1 default) |
+| `A` | `mldsa44_1x_succinct_accel` | `succinct` | `keccak+sha2-precompile+metal(r0vm-default)` | 1 | 3,145,728 | 339.430 | 10.055 | 223,300 | 37 | 2.27 | 2.39 | `poseidon2` | 98 (conjectured, risc0-v3.1 default) |
+| `B` | `mldsa44_16x_composite_accel` | `composite` | `keccak+sha2-precompile+metal(r0vm-default)` | 16 | 37,985,053 | timeout(>3600s) | n/a | n/a | 517 | n/a | 2.47 | `poseidon2` | 98 (conjectured, risc0-v3.1 default) |
+| `B` | `mldsa44_16x_succinct_accel` | `succinct` | `keccak+sha2-precompile+metal(r0vm-default)` | 16 | 37,985,053 | timeout(>3600s) | n/a | n/a | 517 | n/a | 2.47 | `poseidon2` | 98 (conjectured, risc0-v3.1 default) |
+| `B` | `mldsa44_16x_composite_sw` | `composite` | `none (r0vm-metal-default)` | 16 | 89,233,448 | timeout(>3600s) | n/a | n/a | 517 | n/a | 2.47 | `poseidon2` | 98 (conjectured, risc0-v3.1 default) |
+| `B` | `mldsa44_16x_succinct_sw` | `succinct` | `none (r0vm-metal-default)` | 16 | 89,233,448 | timeout(>3600s) | n/a | n/a | 517 | n/a | 2.47 | `poseidon2` | 98 (conjectured, risc0-v3.1 default) |
+
+### Derived Metric for Benchmark B (`n = 16` Cross-Input Aggregation vs. Native `0xc2` ML-DSA-44)
+
+Native `0xc2` ML-DSA-44 witness baseline: **3,732 B / input** (`1,312 B` pubkey + `2,420 B` signature; `16 x 3,732 B = 59,712 B` total, excluding script/control block).
+
+| Variant | Proof Kind | Accelerators | Total `proof_bytes` (B) | Amortized `proof_bytes / 16` (B/input) | Native `0xc2` (B/input) | Delta vs. Native (%) | Fits 64 KiB Cap? |
+| :--- | :--- | :--- | ---: | ---: | ---: | ---: | :--- |
+| `mldsa44_16x_composite_accel` | `composite` | `keccak+sha2-precompile+metal(r0vm-default)` | n/a | n/a | 3,732 | n/a (timeout(>3600s)) | n/a |
+| `mldsa44_16x_succinct_accel` | `succinct` | `keccak+sha2-precompile+metal(r0vm-default)` | n/a | n/a | 3,732 | n/a (timeout(>3600s)) | n/a |
+| `mldsa44_16x_composite_sw` | `composite` | `none (r0vm-metal-default)` | n/a | n/a | 3,732 | n/a (timeout(>3600s)) | n/a |
+| `mldsa44_16x_succinct_sw` | `succinct` | `none (r0vm-metal-default)` | n/a | n/a | 3,732 | n/a (timeout(>3600s)) | n/a |
+
+## 2. Plonky3 Fixed-Shape AIR Probe (`P3`: `KeccakAir` over `KoalaBear`)
+
+| Variant | Rows | Perms | Hash | FRI Params | Prove (s) | Verify (ms) | Proof (B) | Net Verifier RSS (MiB) | Baseline RSS (MiB) | Conjectured Sec (bits) | Fits 64 KiB Cap? |
+| :--- | ---: | ---: | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| `keccak_air_2p16_poseidon2_default` | 65,536 | 2730 | `poseidon2` | `blowup=2^1;arity=2^3;q=87;qpow=16;bpow=10` | 2.918 | 29.135 | 1,140,338 | 13.78 | 1.97 | 100 (LDT=100,proven=59) | No (17.40x) |
+| `keccak_air_2p16_keccak256_default` | 65,536 | 2730 | `keccak256` | `blowup=2^1;arity=2^3;q=87;qpow=16;bpow=10` | 1.341 | 14.906 | 1,159,437 | 13.44 | 1.97 | 100 (LDT=100,proven=59) | No (17.69x) |
+| `keccak_air_2p16_sha256_default` | 65,536 | 2730 | `sha256` | `blowup=2^1;arity=2^3;q=87;qpow=16;bpow=10` | 0.684 | 15.808 | 1,140,530 | 13.58 | 1.97 | 100 (LDT=100,proven=59) | No (17.40x) |
+| `keccak_air_2p18_poseidon2_default` | 262,144 | 10922 | `poseidon2` | `blowup=2^1;arity=2^3;q=87;qpow=16;bpow=10` | 7.588 | 18.070 | 1,181,331 | 14.09 | 1.97 | 100 (LDT=100,proven=59) | No (18.03x) |
+| `keccak_air_2p18_keccak256_default` | 262,144 | 10922 | `keccak256` | `blowup=2^1;arity=2^3;q=87;qpow=16;bpow=10` | 2.970 | 15.809 | 1,199,125 | 13.50 | 1.97 | 100 (LDT=100,proven=59) | No (18.30x) |
+| `keccak_air_2p18_sha256_default` | 262,144 | 10922 | `sha256` | `blowup=2^1;arity=2^3;q=87;qpow=16;bpow=10` | 2.660 | 16.442 | 1,178,611 | 13.20 | 1.97 | 100 (LDT=100,proven=59) | No (17.98x) |
+| `keccak_air_2p20_poseidon2_default` | 1,048,576 | 43690 | `poseidon2` | `blowup=2^1;arity=2^3;q=87;qpow=16;bpow=10` | 22.738 | 18.591 | 1,217,026 | 13.77 | 1.97 | 100 (LDT=100,proven=59) | No (18.57x) |
+| `keccak_air_2p20_keccak256_default` | 1,048,576 | 43690 | `keccak256` | `blowup=2^1;arity=2^3;q=87;qpow=16;bpow=10` | 12.129 | 14.702 | 1,241,076 | 14.20 | 1.97 | 100 (LDT=100,proven=59) | No (18.94x) |
+| `keccak_air_2p20_sha256_default` | 1,048,576 | 43690 | `sha256` | `blowup=2^1;arity=2^3;q=87;qpow=16;bpow=10` | 13.622 | 14.132 | 1,215,906 | 14.11 | 1.97 | 100 (LDT=100,proven=59) | No (18.55x) |
+| `keccak_air_2p16_poseidon2_sec100` | 65,536 | 2730 | `poseidon2` | `blowup=2^2;arity=2^3;q=43;qpow=16;bpow=16` | 2.308 | 26.157 | 623,538 | 12.80 | 1.97 | 100 (LDT=100,proven=58) | No (9.51x) |
+| `keccak_air_2p16_keccak256_sec100` | 65,536 | 2730 | `keccak256` | `blowup=2^2;arity=2^3;q=43;qpow=16;bpow=16` | 0.969 | 26.819 | 634,638 | 12.33 | 1.97 | 100 (LDT=100,proven=58) | No (9.68x) |
+| `keccak_air_2p16_sha256_sec100` | 65,536 | 2730 | `sha256` | `blowup=2^2;arity=2^3;q=43;qpow=16;bpow=16` | 0.867 | 26.847 | 622,706 | 12.58 | 1.97 | 100 (LDT=100,proven=58) | No (9.50x) |
+| `keccak_air_2p18_poseidon2_sec100` | 262,144 | 10922 | `poseidon2` | `blowup=2^2;arity=2^3;q=43;qpow=16;bpow=16` | 9.129 | 27.319 | 642,771 | 12.89 | 1.97 | 100 (LDT=100,proven=58) | No (9.81x) |
+| `keccak_air_2p18_keccak256_sec100` | 262,144 | 10922 | `keccak256` | `blowup=2^2;arity=2^3;q=43;qpow=16;bpow=16` | 3.649 | 24.716 | 658,228 | 12.86 | 1.97 | 100 (LDT=100,proven=58) | No (10.04x) |
+| `keccak_air_2p18_sha256_sec100` | 262,144 | 10922 | `sha256` | `blowup=2^2;arity=2^3;q=43;qpow=16;bpow=16` | 3.078 | 22.826 | 642,387 | 12.80 | 1.97 | 100 (LDT=100,proven=58) | No (9.80x) |
+
