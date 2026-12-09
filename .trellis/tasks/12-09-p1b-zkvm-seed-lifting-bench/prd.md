@@ -17,7 +17,7 @@ Measure the seed-preimage rescue relation (Spec 02 §3.2) in RISC Zero: proof si
 ## Allowed paths
 
 - `research/stark-spike/zkvm/` (add the guest and host subcommands; don't break the A and B benchmarks)
-- `research/stark-spike/run.sh` (the `c` branch, plus the `PROVER_DEVICE` handling for all branches; defaults must reproduce P1a rows unchanged)
+- `research/stark-spike/run.sh` (the `c` branch, plus the `BITAGILE_PROVER_DEVICE` handling for all branches; defaults must reproduce P1a rows unchanged)
 - `research/stark-spike/colab/` (new: the Colab notebook and its README)
 - `research/stark-spike/results/`
 - `.trellis/tasks/12-09-p1b-zkvm-seed-lifting-bench/handoff.md`

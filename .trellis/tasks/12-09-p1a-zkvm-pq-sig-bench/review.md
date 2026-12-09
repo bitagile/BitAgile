@@ -3,7 +3,7 @@
 - **Reviewer**: Claude
 - **Date**: 2026-12-09
 - **Reviewed**: commit `5cf8e63` (merged to `main` via PR #7 before this review)
-- **Verdict**: **CHANGES REQUESTED** (small; the measurements themselves are accepted)
+- **Verdict**: **PASS** (re-review 2026-12-09 of commit `3e8d10b`, PR #10). Original verdict: CHANGES REQUESTED
 
 ## What I could and could not re-run
 
@@ -32,3 +32,19 @@
 ## Re-review
 
 After items 1–3, Claude re-checks the diff (lockfiles present, labels match the raw JSON, parameters sourced) and updates this file to PASS. No re-measurement is required.
+
+## Re-review (2026-12-09, commit `3e8d10b`, PR #10)
+
+| Requested change | Result |
+| :--- | :--- |
+| 1. Commit lockfiles | ✅ `zkvm/Cargo.lock`, both guest locks, and the vendored crate's lock are committed; `.gitignore` no longer excludes them. Locked: `risc0-zkvm 3.1.0`, `ml-dsa 0.1.2`. |
+| 2. Fix `accelerators` | ✅ The column now holds only guest precompiles (`none` / `keccak+sha2-precompile`). The device moved to `notes` (`prover=ipc(r0vm-3.1.0,cpu-only;...)`), overridable through `BITAGILE_PROVER_DEVICE`. P3 rows untouched. |
+| 3. Source the parameters | ✅ Checked against docs.rs: `risc0-zkp 3.0.6` `src/lib.rs` has `QUERIES = 50`, `INV_RATE = 4`, `FRI_FOLD = 16`; the `risc0-zkvm 3.1.0` soundness tests assert toy-model **97.14**, conjectured-strict **74.88**, proven **41.57** bits. |
+
+### Carry into P1d
+
+- RISC Zero's own soundness tests give **proven 41.57 bits** and **conjectured-strict 74.88 bits**. The commonly quoted ~97 bits is a *toy-model* figure. Any consensus argument for a zkVM verifier has to confront that gap; it weakens option (a) beyond the size and latency results.
+
+### Process (still open)
+
+- Commit `3e8d10b` again has no DCO `Signed-off-by`, and PR #10 was again merged before re-review. Not blocking for research code, but both must stop before any code lands under `crates/`.
