@@ -10,6 +10,7 @@ Built the shared Phase 1 spike harness (`research/stark-spike/{run.sh, env.sh, g
 - `research/stark-spike/env.sh`
 - `research/stark-spike/run.sh`
 - `research/stark-spike/gen_report.py`
+- `research/stark-spike/zkvm/.gitignore` (tracks `Cargo.lock` files for reproducible builds)
 - `research/stark-spike/zkvm/Cargo.toml`
 - `research/stark-spike/zkvm/Cargo.lock`
 - `research/stark-spike/zkvm/README.md`
@@ -20,8 +21,10 @@ Built the shared Phase 1 spike harness (`research/stark-spike/{run.sh, env.sh, g
 - `research/stark-spike/zkvm/methods/build.rs`
 - `research/stark-spike/zkvm/methods/src/lib.rs`
 - `research/stark-spike/zkvm/methods/guest/Cargo.toml`
+- `research/stark-spike/zkvm/methods/guest/Cargo.lock`
 - `research/stark-spike/zkvm/methods/guest/src/main.rs`
 - `research/stark-spike/zkvm/methods/guest-accel/Cargo.toml`
+- `research/stark-spike/zkvm/methods/guest-accel/Cargo.lock`
 - `research/stark-spike/zkvm/methods/guest-accel/src/main.rs`
 - `research/stark-spike/zkvm/vendor/keccak-risc0/Cargo.toml`
 - `research/stark-spike/zkvm/vendor/keccak-risc0/src/lib.rs`
@@ -52,18 +55,18 @@ Validation commands and observed exit codes:
 
 ## 4. Results
 
-All 8 `P1a` rows added to `research/stark-spike/results/results.csv` (hardware: `Apple M4 Pro (14c, 48GiB)`, OS: `macOS 26.7.4 (arm64)`, `risc0-zkvm 3.1.0`, `hash_in_commitments=poseidon2`, claimed security: `98 (conjectured, risc0-v3.1 default)`, FRI params: `field=BabyBear(ext=4);blowup=2^2;queries=50;risc0-v3.1.0`):
+All 8 `P1a` rows added to `research/stark-spike/results/results.csv` (hardware: `Apple M4 Pro (14c, 48GiB)`, OS: `macOS 26.7.4 (arm64)`, CPU-only proving via `r0vm 3.1.0` IPC under sandbox where Metal IOKit is unavailable, `hash_in_commitments=poseidon2`, claimed security: `97.14` bits toy-model / `74.88` strict-conjectured / `41.57` proven per `risc0-zkvm@3.1.0:src/host/server/prove/tests.rs:1100-1134`, FRI params: `field=BabyBear(ext=4);blowup=4(INV_RATE);fold=16(FRI_FOLD);queries=50(QUERIES)` per `risc0-zkp@3.0.6:src/lib.rs:40-51`):
 
 | `bench_id` | `variant` | `proof_kind` | `n_items` | `cycles_or_rows` | `prove_s` | `verify_ms` | `proof_bytes` (seal / journal) | `verifier_peak_rss_mib` (net / base) | `accelerators` |
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
-| `A` | `mldsa44_1x_composite_sw` | `composite` | 1 | 6,291,456 (5,580,925 user, 6 seg) | 608.7510 (1 run) | 81.1829 | 1,688,390 (1,687,080 / 37) | 6.61 / 2.39 | `none (r0vm-metal-default)` |
-| `A` | `mldsa44_1x_succinct_sw` | `succinct` | 1 | 6,291,456 (5,580,925 user, 6 seg) | 617.9206 (1 run) | 10.3737 | 223,300 (222,668 / 37) | 2.31 / 2.39 | `none (r0vm-metal-default)` |
-| `A` | `mldsa44_1x_composite_accel` | `composite` | 1 | 3,145,728 (2,379,692 user, 3 seg) | 346.7490 (med 3) | 49.7913 | 1,067,425 (1,066,208 / 37) | 5.23 / 2.39 | `keccak+sha2-precompile+metal(r0vm-default)` |
-| `A` | `mldsa44_1x_succinct_accel` | `succinct` | 1 | 3,145,728 (2,379,692 user, 3 seg) | 339.4304 (med 3) | 10.0547 | 223,300 (222,668 / 37) | 2.27 / 2.39 | `keccak+sha2-precompile+metal(r0vm-default)` |
-| `B` | `mldsa44_16x_composite_accel` | `composite` | 16 | 37,985,053 (40 seg) | `timeout(>3600s)` | `n/a` | `n/a` (journal 517) | `n/a` / 2.47 | `keccak+sha2-precompile+metal(r0vm-default)` |
-| `B` | `mldsa44_16x_succinct_accel` | `succinct` | 16 | 37,985,053 (40 seg) | `timeout(>3600s)` | `n/a` | `n/a` (journal 517) | `n/a` / 2.47 | `keccak+sha2-precompile+metal(r0vm-default)` |
-| `B` | `mldsa44_16x_composite_sw` | `composite` | 16 | 89,233,448 (92 seg) | `timeout(>3600s)` | `n/a` | `n/a` (journal 517) | `n/a` / 2.47 | `none (r0vm-metal-default)` |
-| `B` | `mldsa44_16x_succinct_sw` | `succinct` | 16 | 89,233,448 (92 seg) | `timeout(>3600s)` | `n/a` | `n/a` (journal 517) | `n/a` / 2.47 | `none (r0vm-metal-default)` |
+| `A` | `mldsa44_1x_composite_sw` | `composite` | 1 | 6,291,456 (5,580,925 user, 6 seg) | 608.7510 (1 run) | 81.1829 | 1,688,390 (1,687,080 / 37) | 6.61 / 2.39 | `none` |
+| `A` | `mldsa44_1x_succinct_sw` | `succinct` | 1 | 6,291,456 (5,580,925 user, 6 seg) | 617.9206 (1 run) | 10.3737 | 223,300 (222,668 / 37) | 2.31 / 2.39 | `none` |
+| `A` | `mldsa44_1x_composite_accel` | `composite` | 1 | 3,145,728 (2,379,692 user, 3 seg) | 346.7490 (med 3) | 49.7913 | 1,067,425 (1,066,208 / 37) | 5.23 / 2.39 | `keccak+sha2-precompile` |
+| `A` | `mldsa44_1x_succinct_accel` | `succinct` | 1 | 3,145,728 (2,379,692 user, 3 seg) | 339.4304 (med 3) | 10.0547 | 223,300 (222,668 / 37) | 2.27 / 2.39 | `keccak+sha2-precompile` |
+| `B` | `mldsa44_16x_composite_accel` | `composite` | 16 | 37,985,053 (40 seg) | `timeout(>3600s)` | `n/a` | `n/a` (journal 517) | `n/a` / 2.47 | `keccak+sha2-precompile` |
+| `B` | `mldsa44_16x_succinct_accel` | `succinct` | 16 | 37,985,053 (40 seg) | `timeout(>3600s)` | `n/a` | `n/a` (journal 517) | `n/a` / 2.47 | `keccak+sha2-precompile` |
+| `B` | `mldsa44_16x_composite_sw` | `composite` | 16 | 89,233,448 (92 seg) | `timeout(>3600s)` | `n/a` | `n/a` (journal 517) | `n/a` / 2.47 | `none` |
+| `B` | `mldsa44_16x_succinct_sw` | `succinct` | 16 | 89,233,448 (92 seg) | `timeout(>3600s)` | `n/a` | `n/a` (journal 517) | `n/a` / 2.47 | `none` |
 
 ### Derived Metric Context (`PRD R6`)
 

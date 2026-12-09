@@ -108,22 +108,25 @@ PY
       if [[ "$kind" == "succinct" && "$comp_timed_out" -eq 1 ]]; then
         echo "--- [P1a] Skipping bench=${bench_upper} kind=succinct mode=${accel_mode} (composite already exceeded ${timeout_s}s cap) ---"
         python3 - "$CSV_PATH" "$RAW_DIR/zkvm_${bench_upper}_${accel_mode}_exec.json" "$kind" "$accel_mode" "$base_rss_bytes" "$HARDWARE" "$OS_VER" "$GIT_COMMIT" "$timeout_s" <<'PY'
-import csv, json, sys
+import csv, json, os, sys
 csv_path, exec_p, kind, accel_mode, base_b, hw, os_ver, git_c, timeout_s = sys.argv[1:]
 ex = json.load(open(exec_p, encoding="utf-8"))
 base_mib = int(base_b) / (1024.0 * 1024.0)
 n = ex["n_items"]
-accel_col = f"{ex['accelerators']}+metal(r0vm-default)" if ex["accelerators"] != "none" else "none (r0vm-metal-default)"
+prover_dev = os.environ.get("BITAGILE_PROVER_DEVICE", "cpu-only;metal-unavailable-in-sandbox")
+accel_col = ex["accelerators"]
 notes = (
-    f"prover=ipc(prebuilt-r0vm-3.1.0-metal);segments={ex['segments']};"
+    f"prover=ipc(r0vm-3.1.0,{prover_dev});segments={ex['segments']};"
     f"exec_cycles={ex['total_cycles']};timeout_cap_s={timeout_s};"
     f"reason=composite_exceeded_{timeout_s}s_cap_per_design_3.7;neg_tamper_rejected=true"
 )
 row = [
     ex["bench_id"], f"mldsa44_{n}x_{kind}_{accel_mode}", "risc0-zkvm", "3.1.0", kind,
     n, ex["total_cycles"], f"timeout(>{timeout_s}s)", "n/a", "n/a", ex["journal_bytes"],
-    "n/a", f"{base_mib:.2f}", "poseidon2", "98 (conjectured, risc0-v3.1 default)",
-    "field=BabyBear(ext=4);blowup=2^2;queries=50;risc0-v3.1.0", accel_col, hw, os_ver, git_c, notes
+    "n/a", f"{base_mib:.2f}", "poseidon2",
+    "97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134)",
+    "field=BabyBear(ext=4);blowup=4(INV_RATE);fold=16(FRI_FOLD);queries=50(QUERIES);src=risc0-zkp@3.0.6:src/lib.rs:40-51",
+    accel_col, hw, os_ver, git_c, notes
 ]
 with open(csv_path, "a", newline="", encoding="utf-8") as f:
     csv.writer(f).writerow(row)
@@ -164,22 +167,25 @@ except subprocess.TimeoutExpired:
           comp_timed_out=1
         fi
         python3 - "$CSV_PATH" "$RAW_DIR/zkvm_${bench_upper}_${accel_mode}_exec.json" "$kind" "$accel_mode" "$base_rss_bytes" "$HARDWARE" "$OS_VER" "$GIT_COMMIT" "$timeout_s" <<'PY'
-import csv, json, sys
+import csv, json, os, sys
 csv_path, exec_p, kind, accel_mode, base_b, hw, os_ver, git_c, timeout_s = sys.argv[1:]
 ex = json.load(open(exec_p, encoding="utf-8"))
 base_mib = int(base_b) / (1024.0 * 1024.0)
 n = ex["n_items"]
-accel_col = f"{ex['accelerators']}+metal(r0vm-default)" if ex["accelerators"] != "none" else "none (r0vm-metal-default)"
+prover_dev = os.environ.get("BITAGILE_PROVER_DEVICE", "cpu-only;metal-unavailable-in-sandbox")
+accel_col = ex["accelerators"]
 notes = (
-    f"prover=ipc(prebuilt-r0vm-3.1.0-metal);segments={ex['segments']};"
+    f"prover=ipc(r0vm-3.1.0,{prover_dev});segments={ex['segments']};"
     f"exec_cycles={ex['total_cycles']};timeout_cap_s={timeout_s};"
     f"reason=hit_{timeout_s}s_cap_per_design_3.7;neg_tamper_rejected=true"
 )
 row = [
     ex["bench_id"], f"mldsa44_{n}x_{kind}_{accel_mode}", "risc0-zkvm", "3.1.0", kind,
     n, ex["total_cycles"], f"timeout(>{timeout_s}s)", "n/a", "n/a", ex["journal_bytes"],
-    "n/a", f"{base_mib:.2f}", "poseidon2", "98 (conjectured, risc0-v3.1 default)",
-    "field=BabyBear(ext=4);blowup=2^2;queries=50;risc0-v3.1.0", accel_col, hw, os_ver, git_c, notes
+    "n/a", f"{base_mib:.2f}", "poseidon2",
+    "97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134)",
+    "field=BabyBear(ext=4);blowup=4(INV_RATE);fold=16(FRI_FOLD);queries=50(QUERIES);src=risc0-zkp@3.0.6:src/lib.rs:40-51",
+    accel_col, hw, os_ver, git_c, notes
 ]
 with open(csv_path, "a", newline="", encoding="utf-8") as f:
     csv.writer(f).writerow(row)
@@ -199,7 +205,7 @@ PY
       raw_rss_bytes="$(measure_rss_bytes "$RAW_DIR/zkvm_${stem}_rss.log" "$host_bin" verify "$receipt_file" ${accel_flags[@]+"${accel_flags[@]}"} --iters 1)"
 
       python3 - "$CSV_PATH" "$prove_json" "$RAW_DIR/zkvm_${stem}_verify.json" "$raw_rss_bytes" "$base_rss_bytes" "$HARDWARE" "$OS_VER" "$GIT_COMMIT" <<'PY'
-import csv, json, sys
+import csv, json, os, sys
 
 csv_path, prove_p, verify_p, raw_b, base_b, hw, os_ver, git_c = sys.argv[1:]
 pm = json.load(open(prove_p, encoding="utf-8"))
@@ -209,15 +215,14 @@ raw_mib = int(raw_b) / (1024.0 * 1024.0)
 base_mib = int(base_b) / (1024.0 * 1024.0)
 net_mib = max(0.0, raw_mib - base_mib)
 
-fri_params = "field=BabyBear(ext=4);blowup=2^2;queries=50;risc0-v3.1.0"
-sec_bits = "98 (conjectured, risc0-v3.1 default)"
+fri_params = "field=BabyBear(ext=4);blowup=4(INV_RATE);fold=16(FRI_FOLD);queries=50(QUERIES);src=risc0-zkp@3.0.6:src/lib.rs:40-51"
+sec_bits = "97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134)"
 
-guest_accel = pm["accelerators"]
-# Record host default Metal link on prebuilt macOS arm64 r0vm per design §3.8
-accel_col = f"{guest_accel}+metal(r0vm-default)" if guest_accel != "none" else "none (r0vm-metal-default)"
+prover_dev = os.environ.get("BITAGILE_PROVER_DEVICE", "cpu-only;metal-unavailable-in-sandbox")
+accel_col = pm["accelerators"]
 
 notes = (
-    f"prover={pm['prover_backend']}(prebuilt-r0vm-3.1.0-metal);segments={pm['segments']};"
+    f"prover={pm['prover_backend']}(r0vm-3.1.0,{prover_dev});segments={pm['segments']};"
     f"user_cycles={pm['user_cycles']};seal_bytes={pm['seal_only_bytes']};"
     f"raw_rss_mib={raw_mib:.2f};net_rss_mib={net_mib:.2f};neg_tamper_rejected=true;"
     f"receipt_sha256={pm['receipt_sha256'][:16]}"

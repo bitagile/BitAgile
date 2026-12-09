@@ -8,14 +8,14 @@ Generated automatically from `results/results.csv` by `gen_report.py`.
 
 | Bench | Variant | Kind | Accel | Items | Total Cycles | Prove (s) | Verify (ms) | Proof+Journal (B) | Journal (B) | Net Verifier RSS (MiB) | Baseline RSS (MiB) | Hash | Claimed Sec (bits) |
 | :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- | ---: |
-| `A` | `mldsa44_1x_composite_sw` | `composite` | `none (r0vm-metal-default)` | 1 | 6,291,456 | 608.751 | 81.183 | 1,688,390 | 37 | 6.61 | 2.39 | `poseidon2` | 98 (conjectured, risc0-v3.1 default) |
-| `A` | `mldsa44_1x_succinct_sw` | `succinct` | `none (r0vm-metal-default)` | 1 | 6,291,456 | 617.921 | 10.374 | 223,300 | 37 | 2.31 | 2.39 | `poseidon2` | 98 (conjectured, risc0-v3.1 default) |
-| `A` | `mldsa44_1x_composite_accel` | `composite` | `keccak+sha2-precompile+metal(r0vm-default)` | 1 | 3,145,728 | 346.749 | 49.791 | 1,067,425 | 37 | 5.23 | 2.39 | `poseidon2` | 98 (conjectured, risc0-v3.1 default) |
-| `A` | `mldsa44_1x_succinct_accel` | `succinct` | `keccak+sha2-precompile+metal(r0vm-default)` | 1 | 3,145,728 | 339.430 | 10.055 | 223,300 | 37 | 2.27 | 2.39 | `poseidon2` | 98 (conjectured, risc0-v3.1 default) |
-| `B` | `mldsa44_16x_composite_accel` | `composite` | `keccak+sha2-precompile+metal(r0vm-default)` | 16 | 37,985,053 | timeout(>3600s) | n/a | n/a | 517 | n/a | 2.47 | `poseidon2` | 98 (conjectured, risc0-v3.1 default) |
-| `B` | `mldsa44_16x_succinct_accel` | `succinct` | `keccak+sha2-precompile+metal(r0vm-default)` | 16 | 37,985,053 | timeout(>3600s) | n/a | n/a | 517 | n/a | 2.47 | `poseidon2` | 98 (conjectured, risc0-v3.1 default) |
-| `B` | `mldsa44_16x_composite_sw` | `composite` | `none (r0vm-metal-default)` | 16 | 89,233,448 | timeout(>3600s) | n/a | n/a | 517 | n/a | 2.47 | `poseidon2` | 98 (conjectured, risc0-v3.1 default) |
-| `B` | `mldsa44_16x_succinct_sw` | `succinct` | `none (r0vm-metal-default)` | 16 | 89,233,448 | timeout(>3600s) | n/a | n/a | 517 | n/a | 2.47 | `poseidon2` | 98 (conjectured, risc0-v3.1 default) |
+| `A` | `mldsa44_1x_composite_sw` | `composite` | `none` | 1 | 6,291,456 | 608.751 | 81.183 | 1,688,390 | 37 | 6.61 | 2.39 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
+| `A` | `mldsa44_1x_succinct_sw` | `succinct` | `none` | 1 | 6,291,456 | 617.921 | 10.374 | 223,300 | 37 | 2.31 | 2.39 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
+| `A` | `mldsa44_1x_composite_accel` | `composite` | `keccak+sha2-precompile` | 1 | 3,145,728 | 346.749 | 49.791 | 1,067,425 | 37 | 5.23 | 2.39 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
+| `A` | `mldsa44_1x_succinct_accel` | `succinct` | `keccak+sha2-precompile` | 1 | 3,145,728 | 339.430 | 10.055 | 223,300 | 37 | 2.27 | 2.39 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
+| `B` | `mldsa44_16x_composite_accel` | `composite` | `keccak+sha2-precompile` | 16 | 37,985,053 | timeout(>3600s) | n/a | n/a | 517 | n/a | 2.47 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
+| `B` | `mldsa44_16x_succinct_accel` | `succinct` | `keccak+sha2-precompile` | 16 | 37,985,053 | timeout(>3600s) | n/a | n/a | 517 | n/a | 2.47 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
+| `B` | `mldsa44_16x_composite_sw` | `composite` | `none` | 16 | 89,233,448 | timeout(>3600s) | n/a | n/a | 517 | n/a | 2.47 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
+| `B` | `mldsa44_16x_succinct_sw` | `succinct` | `none` | 16 | 89,233,448 | timeout(>3600s) | n/a | n/a | 517 | n/a | 2.47 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
 
 ### Derived Metric for Benchmark B (`n = 16` Cross-Input Aggregation vs. Native `0xc2` ML-DSA-44)
 
@@ -23,10 +23,10 @@ Native `0xc2` ML-DSA-44 witness baseline: **3,732 B / input** (`1,312 B` pubkey 
 
 | Variant | Proof Kind | Accelerators | Total `proof_bytes` (B) | Amortized `proof_bytes / 16` (B/input) | Native `0xc2` (B/input) | Delta vs. Native (%) | Fits 64 KiB Cap? |
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: | :--- |
-| `mldsa44_16x_composite_accel` | `composite` | `keccak+sha2-precompile+metal(r0vm-default)` | n/a | n/a | 3,732 | n/a (timeout(>3600s)) | n/a |
-| `mldsa44_16x_succinct_accel` | `succinct` | `keccak+sha2-precompile+metal(r0vm-default)` | n/a | n/a | 3,732 | n/a (timeout(>3600s)) | n/a |
-| `mldsa44_16x_composite_sw` | `composite` | `none (r0vm-metal-default)` | n/a | n/a | 3,732 | n/a (timeout(>3600s)) | n/a |
-| `mldsa44_16x_succinct_sw` | `succinct` | `none (r0vm-metal-default)` | n/a | n/a | 3,732 | n/a (timeout(>3600s)) | n/a |
+| `mldsa44_16x_composite_accel` | `composite` | `keccak+sha2-precompile` | n/a | n/a | 3,732 | n/a (timeout(>3600s)) | n/a |
+| `mldsa44_16x_succinct_accel` | `succinct` | `keccak+sha2-precompile` | n/a | n/a | 3,732 | n/a (timeout(>3600s)) | n/a |
+| `mldsa44_16x_composite_sw` | `composite` | `none` | n/a | n/a | 3,732 | n/a (timeout(>3600s)) | n/a |
+| `mldsa44_16x_succinct_sw` | `succinct` | `none` | n/a | n/a | 3,732 | n/a (timeout(>3600s)) | n/a |
 
 ## 2. Plonky3 Fixed-Shape AIR Probe (`P3`: `KeccakAir` over `KoalaBear`)
 
