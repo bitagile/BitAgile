@@ -16,7 +16,7 @@ P1a measured RISC Zero 3.1.0 CPU-only proving inside the Gemini sandbox at about
 RISC Zero 3.x has a `cuda` cargo feature (implies `prove`; requires the CUDA toolkit, which Colab GPU runtimes ship with). Gemini builds the pieces; the owner runs them in Colab.
 
 - **Host feature.** Add a host cargo feature `cuda` that enables `risc0-zkvm/cuda` and proves **in-process** (`default_prover()` with the local prover), not through the `r0vm` IPC client used in P1a. Record `prover_backend=local-cuda` in the raw prove JSON. The default build (no feature) must stay exactly as in P1a.
-- **Device selection.** `run.sh` reads `PROVER_DEVICE` (`cpu` default, `cuda`, `metal`) and passes it into the row's `accelerators` column as `;device=<x>`, and the GPU model into `hardware` (e.g. `Colab NVIDIA L4 24GB + <CPU model>`, from `nvidia-smi --query-gpu=name,memory.total --format=csv,noheader`).
+- **Device selection.** `run.sh` reads `BITAGILE_PROVER_DEVICE` (already read by `run.sh` since P1a's fix; extend it, don't add a second variable) (`cpu` default, `cuda`, `metal`) and passes it into the row's `accelerators` column as `;device=<x>`, and the GPU model into `hardware` (e.g. `Colab NVIDIA L4 24GB + <CPU model>`, from `nvidia-smi --query-gpu=name,memory.total --format=csv,noheader`).
 - **Notebook.** `research/stark-spike/colab/bitagile_stark_spike.ipynb`, with these cells in order:
   1. Print `nvidia-smi`, `nvcc --version`, CPU model, RAM. Fail early if no GPU.
   2. Install Rust via rustup and the RISC Zero toolchain via `rzup` at **exactly** the version pinned in `zkvm/Cargo.lock` (3.1.0 unless P1a's lockfile says otherwise).
