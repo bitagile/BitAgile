@@ -1,0 +1,12 @@
+{
+  "accelerators": "sha2+k256-precompile",
+  "bench_id": "C",
+  "image_id": "31ff20e1bf74b01629c55c6b165a2af6539622d68b3c87b049a8a9b459c135b9",
+  "journal_bytes": 88,
+  "n_items": 1,
+  "non_standard": true,
+  "segments": 17,
+  "target_output_key": "6f5ed18e4ba4d9291405187f9de498719626b16c55f2840e32850774a494bf0b",
+  "total_cycles": 16711961,
+  "variant": "C2-pbkdf-512"
+}

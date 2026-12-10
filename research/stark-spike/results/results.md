@@ -3,16 +3,16 @@
 Generated automatically from `results/results.csv` by `gen_report.py`.
 - `verifier_peak_rss_mib` reports **net** verifier peak RSS above the `noop` baseline (`raw_peak_rss_mib - verifier_baseline_rss_mib`); raw RSS is also logged in `notes`.
 - Rows from different prover devices (`cpu`, `cuda`, `metal`) are kept strictly separate with their exact hardware/GPU model recorded.
-- Spec 03 / Spec 02 reference targets: `MAX_STARK_PROOF_BYTES = 65,536 B`, verify time `<= 4.0 ms`, verifier memory `<= 4.0 MiB`.
+- Spec 03 / Spec 02 reference targets: `MAX_STARK_PROOF_BYTES = 65,536 B`, verify time `<= 4.0 ms`, verifier memory `<= 4.0 MiB`, Seed-Lifting laptop prove `<= 600 s` (10 min).
 
 ## 1. RISC Zero zkVM Benchmarks (`A`: 1x ML-DSA-44, `B`: 16x ML-DSA-44, `C`: Seed-Lifting)
 
 | Bench | Variant | Device | Hardware / GPU | Kind | Accel | Items | Total Cycles | Prove (s) | Verify (ms) | Proof+Journal (B) | Journal (B) | Net Verifier RSS (MiB) | Baseline RSS (MiB) | Hash | Claimed Sec (bits) |
 | :--- | :--- | :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- | :--- |
+| `A` | `mldsa44_1x_composite_accel` | `cpu` | Apple M4 Pro (14c, 48GiB) | `composite` | `keccak+sha2-precompile;device=cpu` | 1 | 2,621,440 | 314.989 | 56.964 | 1,054,177 | 37 | 5.86 | 2.45 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
+| `A` | `mldsa44_1x_succinct_accel` | `cpu` | Apple M4 Pro (14c, 48GiB) | `succinct` | `keccak+sha2-precompile;device=cpu` | 1 | 2,621,440 | 442.173 | 11.105 | 223,300 | 37 | 2.33 | 2.45 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
 | `A` | `mldsa44_1x_composite_sw` | `cpu` | Apple M4 Pro (14c, 48GiB) | `composite` | `none` | 1 | 6,291,456 | 608.751 | 81.183 | 1,688,390 | 37 | 6.61 | 2.39 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
 | `A` | `mldsa44_1x_succinct_sw` | `cpu` | Apple M4 Pro (14c, 48GiB) | `succinct` | `none` | 1 | 6,291,456 | 617.921 | 10.374 | 223,300 | 37 | 2.31 | 2.39 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
-| `A` | `mldsa44_1x_composite_accel` | `cpu` | Apple M4 Pro (14c, 48GiB) | `composite` | `keccak+sha2-precompile` | 1 | 3,145,728 | 346.749 | 49.791 | 1,067,425 | 37 | 5.23 | 2.39 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
-| `A` | `mldsa44_1x_succinct_accel` | `cpu` | Apple M4 Pro (14c, 48GiB) | `succinct` | `keccak+sha2-precompile` | 1 | 3,145,728 | 339.430 | 10.055 | 223,300 | 37 | 2.27 | 2.39 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
 | `B` | `mldsa44_16x_composite_accel` | `cpu` | Apple M4 Pro (14c, 48GiB) | `composite` | `keccak+sha2-precompile` | 16 | 37,985,053 | timeout(>3600s) | n/a | n/a | 517 | n/a | 2.47 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
 | `B` | `mldsa44_16x_succinct_accel` | `cpu` | Apple M4 Pro (14c, 48GiB) | `succinct` | `keccak+sha2-precompile` | 16 | 37,985,053 | timeout(>3600s) | n/a | n/a | 517 | n/a | 2.47 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
 | `B` | `mldsa44_16x_composite_sw` | `cpu` | Apple M4 Pro (14c, 48GiB) | `composite` | `none` | 16 | 89,233,448 | timeout(>3600s) | n/a | n/a | 517 | n/a | 2.47 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
@@ -21,6 +21,12 @@ Generated automatically from `results/results.csv` by `gen_report.py`.
 | `B` | `mldsa44_16x_succinct_accel_cuda` | `cuda` | Intel(R) Xeon(R) CPU @ 2.20GHz (12c, 52GiB) + NVIDIA L4 (23034 MiB) | `succinct` | `keccak+sha2-precompile+cuda` | 16 | 41,943,040 | 154.553 | 23.088 | 224,260 | 517 | 2.88 | 12.12 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
 | `B` | `mldsa44_16x_composite_sw_cuda` | `cuda` | Intel(R) Xeon(R) CPU @ 2.20GHz (12c, 52GiB) + NVIDIA L4 (23034 MiB) | `composite` | `cuda` | 16 | 96,468,992 | 243.899 | 2635.673 | 25,886,826 | 517 | 52.25 | 12.12 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
 | `B` | `mldsa44_16x_succinct_sw_cuda` | `cuda` | Intel(R) Xeon(R) CPU @ 2.20GHz (12c, 52GiB) + NVIDIA L4 (23034 MiB) | `succinct` | `cuda` | 16 | 96,468,992 | 337.860 | 23.017 | 224,260 | 517 | 2.75 | 12.12 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
+| `C` | `C2-pbkdf-1_succinct_accel` | `cpu` | Apple M4 Pro (14c, 48GiB) | `succinct` | `sha2+k256-precompile;device=cpu` | 1 | 1,179,648 | 111.257 | 10.080 | 223,402 | 88 | 2.16 | 2.45 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
+| `C` | `C2-pbkdf-64_succinct_accel` | `cpu` | Apple M4 Pro (14c, 48GiB) | `succinct` | `sha2+k256-precompile;device=cpu` | 1 | 3,211,264 | 294.568 | 10.176 | 223,402 | 88 | 2.19 | 2.45 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
+| `C` | `C1-seed_executor_accel` | `cpu` | Apple M4 Pro (14c, 48GiB) | `executor-only` | `sha2+k256-precompile;device=cpu` | 1 | 981,268 | executor-only | n/a | n/a | 88 | n/a | 2.45 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
+| `C` | `C1-seed_executor_sw` | `cpu` | Apple M4 Pro (14c, 48GiB) | `executor-only` | `none;device=cpu` | 1 | 13,893,787 | executor-only | n/a | n/a | 88 | n/a | 2.45 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
+| `C` | `C2-pbkdf-512_executor_accel` | `cpu` | Apple M4 Pro (14c, 48GiB) | `executor-only` | `sha2+k256-precompile;device=cpu` | 1 | 16,711,961 | executor-only | n/a | n/a | 88 | n/a | 2.45 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
+| `C` | `C2-mnemonic_executor_accel` | `cpu` | Apple M4 Pro (14c, 48GiB) | `executor-only` | `sha2+k256-precompile;device=cpu` | 1 | 63,824,004 | executor-only | n/a | n/a | 88 | n/a | 2.45 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
 
 ### Derived Metric for Benchmark B (`n = 16` Cross-Input Aggregation vs. Native `0xc2` ML-DSA-44)
 
@@ -36,6 +42,21 @@ Native `0xc2` ML-DSA-44 witness baseline: **3,732 B / input** (`1,312 B` pubkey 
 | `mldsa44_16x_succinct_accel_cuda` | `cuda` | Intel(R) Xeon(R) CPU @ 2.20GHz (12c, 52GiB) + NVIDIA L4 (23034 MiB) | `succinct` | `keccak+sha2-precompile+cuda` | 224,260 | 14,016.2 | 3,732 | -275.57% (overhead) | No (3.42x cap) |
 | `mldsa44_16x_composite_sw_cuda` | `cuda` | Intel(R) Xeon(R) CPU @ 2.20GHz (12c, 52GiB) + NVIDIA L4 (23034 MiB) | `composite` | `cuda` | 25,886,826 | 1,617,926.6 | 3,732 | -43252.80% (overhead) | No (395.00x cap) |
 | `mldsa44_16x_succinct_sw_cuda` | `cuda` | Intel(R) Xeon(R) CPU @ 2.20GHz (12c, 52GiB) + NVIDIA L4 (23034 MiB) | `succinct` | `cuda` | 224,260 | 14,016.2 | 3,732 | -275.57% (overhead) | No (3.42x cap) |
+
+### R6 Comparison Table for Benchmark C (Seed-Lifting vs. Prior Art & Spec 02 / Spec 03 Targets)
+
+Non-standard PBKDF2 iteration variants (`C2-pbkdf-1`, `C2-pbkdf-64`, `C2-pbkdf-512`) are marked `[non-standard]` and measure scaling only (standard BIP-39 requires 2,048 iterations).
+
+| Benchmark / Reference | Standard? | Device / Hardware | Cycles | Segments | Prove (s) | Verify (ms) | Proof (B) | Net Verifier RSS (MiB) | Fits 64 KiB Cap? | Fits <= 4 ms Verify? |
+| :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- | :--- |
+| `C2-pbkdf-1_succinct_accel` | [non-standard] | `cpu` (Apple M4 Pro (14c, 48GiB)) | 1,179,648 | 2 | 111.257 | 10.080 | 223,402 | 2.16 | No (3.41x cap) | No (2.52x target) |
+| `C2-pbkdf-64_succinct_accel` | [non-standard] | `cpu` (Apple M4 Pro (14c, 48GiB)) | 3,211,264 | 4 | 294.568 | 10.176 | 223,402 | 2.19 | No (3.41x cap) | No (2.54x target) |
+| `C1-seed_executor_accel` | Standard | `cpu` (Apple M4 Pro (14c, 48GiB)) | 981,268 | 2 | executor-only | n/a | n/a | n/a | n/a | n/a |
+| `C1-seed_executor_sw` | Standard | `cpu` (Apple M4 Pro (14c, 48GiB)) | 13,893,787 | 14 | executor-only | n/a | n/a | n/a | n/a | n/a |
+| `C2-pbkdf-512_executor_accel` | [non-standard] | `cpu` (Apple M4 Pro (14c, 48GiB)) | 16,711,961 | 17 | executor-only | n/a | n/a | n/a | n/a | n/a |
+| `C2-mnemonic_executor_accel` | Standard | `cpu` (Apple M4 Pro (14c, 48GiB)) | 63,824,004 | 65 | executor-only | n/a | n/a | n/a | n/a | n/a |
+| Prior Art: bitcoin-dev RISC Zero PoC (Apr 2026) | Standard (BIP-39/32) | Apple M4 Max (Metal/CPU) | n/a | n/a | ~55 | ~1,800 | ~1,700,000 | n/a | No (~25.9x cap) | No (~450x target) |
+| **Spec 02 / Spec 03 Target** | **Consensus Cap** | **Consumer Laptop / Node** | **n/a** | **n/a** | **<= 600** | **<= 4.0** | **<= 65,536** | **<= 4.0** | **Required** | **Required** |
 
 ## 2. Plonky3 Fixed-Shape AIR Probe (`P3`: `KeccakAir` over `KoalaBear`)
 

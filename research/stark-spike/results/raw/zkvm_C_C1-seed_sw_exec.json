@@ -1,0 +1,12 @@
+{
+  "accelerators": "none",
+  "bench_id": "C",
+  "image_id": "28d1a5b25bba26c97063104a0fc602fb5f1000b699e08f23cdbd030edeee4855",
+  "journal_bytes": 88,
+  "n_items": 1,
+  "non_standard": false,
+  "segments": 14,
+  "target_output_key": "a60869f0dbcf1dc659c9cecbaf8050135ea9e8cdc487053f1dc6880949dc684c",
+  "total_cycles": 13893787,
+  "variant": "C1-seed"
+}
