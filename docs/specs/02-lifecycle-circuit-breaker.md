@@ -131,12 +131,12 @@ Post-quantum algorithms differ widely in signature size and CPU verification cos
 | `0xc2` `FN-DSA-512` / `1024` | `10 VCU` / `20 VCU` | 8,000 / 4,000 | ~30–65 µs integer NTT polynomial check across both parameter sets (10 VCU requires FN-DSA-512 worst case ≤ 50 µs) |
 | `0xc2` `ML-DSA-44` / `65` | `15 VCU` / `25 VCU` | 5,333 / 3,200 | ~50–85 µs matrix-vector NTT check across both parameter sets (15 VCU requires ML-DSA-44 worst case ≤ 75 µs) |
 | `0xc4` `SHRIMPS` / `SHRINCS` | `60 VCU` | 1,333 | ~150–300 µs, thousands of SHA-256 chain hashes |
-| `0xc6` `OP_STARK_VERIFY` | `800 VCU` (fixed, per proof) `[UNMEASURED — Phase 1]` | 100 proofs (each may aggregate multiple inputs) | ~2–4 ms FRI Merkle verification |
+| `0xc6` `OP_STARK_VERIFY` | `800 VCU` (fixed, per proof) `[UNMEASURED — Phase 1]` `[MEASURED Phase 1: RISC Zero 3.1.0 succinct verify 10.05 ms on M4 Pro (results.csv A/mldsa44_1x_succinct_accel), 12.36–12.71 ms for B/C receipts; Plonky3 proxy 14.1–26.8 ms (P3/*); see docs/adr/0001]` | 100 proofs (each may aggregate multiple inputs) | ~2–4 ms FRI Merkle verification |
 
 Notes:
 
 - **Arithmetic check**: for every row, `max_per_block × VCU <= 80,000` (8,000×10, 4,000×20, 5,333×15 = 79,995, 3,200×25, 1,333×60 = 79,980, and 100×800 are all at or below 80,000).
-- **Amortized STARK cost**: a proof that aggregates `N` inputs costs `800 / N` VCU per input (e.g. 25 VCU per input at `N = 32`). The achievable `N` per proof within the proof-size cap is `[UNMEASURED — Phase 1]`.
+- **Amortized STARK cost**: a proof that aggregates `N` inputs costs `800 / N` VCU per input (e.g. 25 VCU per input at `N = 32`). The achievable `N` per proof within the proof-size cap is `[UNMEASURED — Phase 1]` `[MEASURED Phase 1: RISC Zero succinct seal is constant (222,668 B); no N fits the cap; at N = 16, 14,016 B/input vs 3,732 B native (B/mldsa44_16x_succinct_accel_cuda)]`.
 - **`SLH-DSA-SHA2-128s` (`0xc4`, `alg_tag = 0x12`)** has no assigned cost yet `[UNMEASURED — Phase 1]`. It MUST be assigned one before activation, using the same rule.
 - **Open question (Phase 1): Seed-Lifting proof cost.** The reported 2026 seed-knowledge STARK prototype verifies in ~1.8 s (§3.3), which would exceed the entire 400 ms block budget. Rescue proofs (§3) therefore need either (a) a dedicated, measured cost class with its own bound, or (b) recursion that compresses them into the bounded `BA-STARK-v1` verifier profile so they cost the standard `800 VCU`. Phase 1 decides which.
 - All per-operation timings above are estimates. They are replaced by measured values on the reference machine in Phase 1, and every `VCU` value is recomputed from those measurements with the rule above.
