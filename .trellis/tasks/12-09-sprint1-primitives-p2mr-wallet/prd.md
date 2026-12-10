@@ -28,6 +28,6 @@ Per Trellis parent/child conventions, this parent task owns source requirements 
 
 ## Out of Scope (Deferred to Sprints 2–4)
 
-- Plonky3 `BA-STARK-v1` `OP_STARK_VERIFY` (`0xc6`) circuit proving and cross-input aggregation (`crates/stark-crypto-vm`, Sprint 2).
+- `0xc6` / `OP_STARK_VERIFY`: removed from v1 by ADR 0001 (research only; Sprint 2 cancelled).
 - `crates/bitagile-ffi` static library export and Bitcoin Core C++ `interpreter.cpp` patch (`bitcoin-core-hook/`, Sprint 3).
 - Python multi-node Regtest chaos harness (`tests/sim_algo_compromise.py`, Sprint 4).

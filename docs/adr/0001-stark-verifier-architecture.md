@@ -1,6 +1,6 @@
 # ADR 0001: STARK verifier architecture for the `0xc6` leaf
 
-- **Status**: Proposed (2026-12-11). The project owner makes the decision.
+- **Status**: **Accepted** by the project owner, 2026-12-11. Spec changes: v0.3.0 (Specs 00–04, README, roadmap, Delving note).
 - **Deciders**: project owner. Analysis by Claude, from Phase 1 measurements (P1a–P1c).
 - **Related**: Spec 03 §2.3 and §5, Spec 02 §3–§4, `research/stark-spike/README.md` (go/no-go memo), `research/stark-spike/results/results.csv`
 

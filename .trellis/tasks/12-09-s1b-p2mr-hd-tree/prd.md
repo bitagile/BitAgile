@@ -19,7 +19,7 @@ Implement the `BIP-AgileHD` deterministic multi-assumption key tree (`hd_derivat
    - Reject any non-hardened path segment with `AgileWalletError::UnhardenedDerivationForbidden`.
    - Derive per-suite keypairs at each `(account', role', address_index')` across `suite_family'` `0'` (`SchnorrSecp256k1Suite`), `1'` (`MlDsa44Suite`), and `2'` (`SlhDsaSha2_128sSuite`).
 2. **Witness v2 `P2MR` Merkle Tree Builder & Orthogonality Guard (`src/p2mr_tree.rs`)**:
-   - Encode standard 36-byte agile script leaves (Spec 01 §2.1 v0.2.0) (`0x01 <alg_tag> 0x20 <32-byte pk_commitment> OP_CHECKAGILESIG`) for `0xc2`/`0xc4`, 34-byte classical Schnorr leaves (`0x20 <32-byte xonly_pk> OP_CHECKSIG`) for `0xc0`, and 67-byte STARK commitment leaves (`0x20 <air_vk_hash> 0x20 <pk_hash> OP_STARK_VERIFY`) for `0xc6`.
+   - Encode standard 36-byte agile script leaves (Spec 01 §2.1 v0.2.0) (`0x01 <alg_tag> 0x20 <32-byte pk_commitment> OP_CHECKAGILESIG`) for `0xc2`/`0xc4`, 34-byte classical Schnorr leaves (`0x20 <32-byte xonly_pk> OP_CHECKSIG`) for `0xc0`. No `0xc6` leaves in v1 (ADR 0001); the builder rejects leaf version `0xc6`.
    - Compute BIP-360 leaf hashes, `TaggedHash("TapLeaf", leaf_version || compact_size(len) || script)`, and lexicographically sorted `TapBranch` internal hashes. These are byte-identical to BIP-360. Do not use a BitAgile-specific tag.
    - Reject trees with any leaf at depth 0 (`m = 0`). BIP-360 treats a single-leaf tree as anyone-can-spend.
    - Enforce `distinct_assumptions >= 2` inside `P2mrTreeBuilder::build()`, returning `Err(AgileWalletError::InsufficientOrthogonality)` if violated.

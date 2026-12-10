@@ -23,7 +23,7 @@ Sprint 1 builds only FIPS-final or BIP-final algorithms: `0xc0` Schnorr, `0xc2` 
    - Create the root `Cargo.toml` with `exclude = ["research", "tools"]`, so the standalone Phase 1 spike projects and `tools/exposure-scanner` are not captured (`resolver = "2"`, shared workspace dependencies: `sha2`, `sha3`, `hmac`, `subtle`, `zeroize`, `thiserror`, `hex`, `secp256k1`, plus pure-Rust PQC crates for `ML-DSA-44` and `SLH-DSA-SHA2-128s`).
    - Create `crates/agile-primitives` exposing `suite`, `error`, `tagged_hash`, `schnorr_secp`, `lattice_pqc`, and `hash_slh`.
 2. **Core Domain Types & Trait (`src/suite.rs`)**:
-   - `HardnessAssumption`: `EllipticCurveDlp`, `StructuredLattice`, `SymmetricHashOnly`, `StarkVirtualized`.
+   - `HardnessAssumption`: `EllipticCurveDlp`, `StructuredLattice`, `SymmetricHashOnly` (no `StarkVirtualized`: `0xc6` is out of v1 scope per ADR 0001).
    - `SuiteLifecycleState`: `ActiveS0`, `IsolatedS1`, `DisabledS2`.
    - `SignContext`: encapsulates `sighash: [u8; 32]` and an optional `stateful: Option<StatefulParams>` slot (`device_slot_id: u16`, `monotonic_counter: u32`). It is reserved for the deferred stateful suites and is `None` for every Sprint 1 suite.
    - `AgileCryptoSuite` trait exposing: `suite_id() -> u8`, `alg_tag() -> u8`, `assumption() -> HardnessAssumption`, `vcu_cost() -> u32`, `derive_keypair_from_entropy(leaf_entropy: &[u8; 32]) -> Result<DerivedKeypair, PrimitiveError>`, `pk_commitment(pk: &[u8]) -> Result<[u8; 32], PrimitiveError>`, `sign(sk: &SecretKeyBytes, ctx: &SignContext) -> Result<Vec<u8>, PrimitiveError>`, `verify(pk: &[u8], sighash: &[u8; 32], sig: &[u8]) -> Result<(), PrimitiveError>`, and `estimated_witness_bytes() -> usize`.

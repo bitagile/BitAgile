@@ -33,15 +33,11 @@ BitAgile/
 │   │       ├── p2mr_tree.rs          # Witness v2 Merkle root & compact control block codec
 │   │       ├── counter_store.rs      # Atomic write-ahead monotonic counter lock for 0xc4
 │   │       └── failover_router.rs    # S0/S1/S2 health-aware leaf selector & S1 drain output builder
-│   ├── stark-crypto-vm/              # Plonky3 BA-STARK-v1 fixed verifier & pluggable AIR circuits
-│   │   └── src/
-│   │       ├── lib.rs
-│   │       ├── verifier_kernel.rs    # Integer-only, <= 4 MB bounded FRI verifier
-│   │       ├── air_plugin.rs         # Algorithm-as-AIR trait & air_vk_hash commitment builder
-│   │       └── cisa_aggregator.rs    # Cross-input signature aggregation prover
 │   └── bitagile-ffi/                 # Static library (libbitagile_verify.a) exposing C ABI
 │       └── src/
 │           └── lib.rs                # Panic-safe extern "C" verification entry points
+├── research/
+│   └── stark-spike/                  # Phase 1 STARK spike: research only, own [workspace]s, never a dependency of crates/
 ├── bitcoin-core-hook/                # Minimal (< 600 LOC) Bitcoin Core Regtest Witness v2 patch
 │   ├── include/
 │   │   └── bitagile_ffi.h            # C/C++ header matching bitagile-ffi ABI
@@ -57,16 +53,16 @@ BitAgile/
 
 Strict one-way crate dependencies prevent bloating the consensus verifier with wallet I/O dependencies:
 
-1. `agile-primitives` is the foundational leaf crate; it must not depend on `agile-p2mr-wallet`, `stark-crypto-vm`, or `bitagile-ffi`.
-2. `stark-crypto-vm` may depend on `agile-primitives` (for hash tags and error types) but must never depend on `agile-p2mr-wallet` or filesystem I/O in its `verifier_kernel` module.
-3. `agile-p2mr-wallet` depends on `agile-primitives` (and optionally `stark-crypto-vm` for `0xc6` leaf commitments and proving).
-4. `bitagile-ffi` depends only on `agile-primitives`, pure verification helpers from `p2mr_tree` (or a shared pure codec module), and `stark-crypto-vm::verifier_kernel`. Never link wallet disk storage (`counter_store`) into `bitagile-ffi`.
+1. `agile-primitives` is the foundational leaf crate; it must not depend on `agile-p2mr-wallet` or `bitagile-ffi`.
+2. `agile-p2mr-wallet` depends on `agile-primitives`.
+3. `bitagile-ffi` depends only on `agile-primitives` and pure verification helpers from `p2mr_tree` (or a shared pure codec module). Never link wallet disk storage (`counter_store`) into `bitagile-ffi`.
+4. Nothing under `crates/` depends on `research/`. The root workspace excludes it (`exclude = ["research"]`). STARK / `0xc6` work is research only (Spec 03, ADR 0001); there is no `stark-crypto-vm` crate in v1.
 
 ---
 
 ## Naming Conventions
 
-- **Crate names**: `kebab-case` (`agile-primitives`, `agile-p2mr-wallet`, `stark-crypto-vm`, `bitagile-ffi`).
+- **Crate names**: `kebab-case` (`agile-primitives`, `agile-p2mr-wallet`, `bitagile-ffi`).
 - **Rust modules & files**: `snake_case.rs`. Keep each cryptographic family in its own module (`schnorr_secp.rs`, `lattice_pqc.rs`, `hash_shrimps.rs`).
-- **Tagged hashes**: Centralize all BIP-340-style domain tags as `pub const TAG_*: &[u8]` constants (e.g., `b"TapLeaf"` (BIP-360 / BIP-341 tag, never a BitAgile-specific leaf tag), `b"TapBranch"`, `b"BitAgile/PK"`, `b"BitAgile/AIR-VK-v1"`). Never inline magic hash tag strings across call sites.
-- **FFI symbols**: Prefix every exported C symbol with `bitagile_` (e.g., `bitagile_verify_p2mr_witness`, `bitagile_verify_stark_proof`).
+- **Tagged hashes**: Centralize all BIP-340-style domain tags as `pub const TAG_*: &[u8]` constants (e.g., `b"TapLeaf"` (BIP-360 / BIP-341 tag, never a BitAgile-specific leaf tag), `b"TapBranch"`, `b"BitAgile/PK"`). Never inline magic hash tag strings across call sites.
+- **FFI symbols**: Prefix every exported C symbol with `bitagile_` (e.g., `bitagile_verify_p2mr_witness`).

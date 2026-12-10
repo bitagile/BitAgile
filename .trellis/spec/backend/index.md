@@ -6,7 +6,7 @@
 
 ## Overview
 
-BitAgile is a cryptographic agility middleware, wallet derivation protocol (`BIP-AgileHD`), lifecycle circuit breaker (`S0 / S1 / S2`), and STARK proof-virtualized verification engine (`OP_STARK_VERIFY`) for Bitcoin Witness v2 (`P2MR`). Because defects in cryptographic or consensus-adjacent code can cause chain splits, key leakage, or denial-of-service vulnerabilities, every implementation and review agent must enforce these rules strictly.
+BitAgile is a cryptographic agility middleware, wallet derivation protocol (`BIP-AgileHD`), and lifecycle circuit breaker (`S0 / S1 / S2`) for Bitcoin Witness v2 (`P2MR`). STARK proof verification (`OP_STARK_VERIFY`, leaf `0xc6`) is not part of v1; it is research only (Spec 03, ADR 0001). Because defects in cryptographic or consensus-adjacent code can cause chain splits, key leakage, or denial-of-service vulnerabilities, every implementation and review agent must enforce these rules strictly.
 
 ---
 
@@ -16,7 +16,7 @@ Before writing or modifying code in `crates/` or `bitcoin-core-hook/`:
 
 1. Read the relevant protocol specification under `docs/specs/00-architecture-overview.md` through `docs/specs/04-mvp-engineering-spec.md`.
 2. Confirm which crate owns the change according to [Directory Structure](./directory-structure.md) and ensure the crate dependency DAG remains acyclic (consensus verifier crates must never depend on wallet storage or CLI/RPC crates).
-3. Verify whether the code runs in a **consensus/verifier path** (`verifier_kernel`, `p2mr_tree::verify`, `bitagile-ffi`, `bitcoin-core-hook`) or a **wallet/prover path** (`hd_derivation`, `counter_store`, `failover_router`, `cisa_aggregator`).
+3. Verify whether the code runs in a **consensus/verifier path** (`p2mr_tree::verify`, `bitagile-ffi`, `bitcoin-core-hook`) or a **wallet path** (`hd_derivation`, `counter_store`, `failover_router`).
 4. Check [Quality Guidelines](./quality-guidelines.md) for zero-float determinism, bounded allocation caps, constant-time comparisons, and orthogonal hardness checks.
 5. Check [Error Handling](./error-handling.md) and [Database & Stateful Counter Guidelines](./database-guidelines.md) whenever touching FFI boundaries or stateful hash-based signature counters.
 

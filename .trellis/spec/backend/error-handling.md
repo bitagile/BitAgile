@@ -21,9 +21,7 @@ Define explicit `#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]` enums
   - `InsufficientOrthogonality` — `P2mrTreeBuilder` given leaves spanning fewer than 2 distinct `HardnessAssumption` categories.
   - `CounterRollbackDetected` / `CounterPersistenceFailure` — stateful hash counter guard tripped.
   - `NoViableSpendLeaf` — all leaves in the tree are disabled and no rescue path is configured.
-- `stark_crypto_vm::StarkVmError`: Proof exceeds `MAX_STARK_PROOF_BYTES` (65,536 B), non-canonical field element (`>= p`), trailing garbage bytes (malleability violation), FRI commitment mismatch, unsupported `BA-STARK-v1` profile header.
-
-Reserve `anyhow` strictly for standalone CLI binaries or benchmark harnesses, never inside `crates/agile-*`, `crates/stark-crypto-vm`, or `crates/bitagile-ffi`.
+Reserve `anyhow` strictly for standalone CLI binaries or benchmark harnesses (including `research/`), never inside `crates/agile-*` or `crates/bitagile-ffi`.
 
 ---
 
@@ -34,10 +32,10 @@ Reserve `anyhow` strictly for standalone CLI binaries or benchmark harnesses, ne
 2. **Deterministic Error Precedence**:
    - Validate structural bounds in fixed order before invoking expensive cryptography:
      1. Check lifecycle circuit-breaker state (`S2` disabled rejection, `S1` output drain rule).
-     2. Check witness stack element counts, control-block size (`1 + 32 * m`, `m <= 128`), and proof byte ceilings (`<= 65,536 B`).
+     2. Check witness stack element counts, control-block size (`1 + 32 * m`, `m <= 128`), and witness element byte ceilings.
      3. Reconstruct and verify `P2MR` Merkle inclusion in constant time.
      4. Verify `VCU` (Verification Cost Unit) budget availability.
-     5. Execute signature or `BA-STARK-v1` proof verification.
+     5. Execute signature verification.
 
 ---
 

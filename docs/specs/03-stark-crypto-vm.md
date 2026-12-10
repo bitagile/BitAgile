@@ -1,23 +1,25 @@
 # Spec 03: Proof-Virtualized Cryptography and Cross-Input Signature Aggregation (`STARK Crypto-VM`)
 
-- **Status**: Draft v0.2.1 (2026-12-10: added §5 rule 4, reproducible verifying keys)
-- **Updated**: 2026-12-09
+- **Status**: Research v0.3.0 (2026-12-11: reclassified as research per ADR 0001; v0.2.1, 2026-12-10, added §5 rule 4, reproducible verifying keys)
+- **Updated**: 2026-12-11
 - **Depends on**: `Spec 00`, `Spec 01`, `Spec 02`
 - **Reference stack**: Plonky3 / Circle STARKs (Mersenne-31 / KoalaBear fields + SHA-256 / Blake3 FRI)
 
-## 1. Design rationale: one activation fork, then algorithms as circuits
+> **Research — not part of the v1 activation proposal.** Phase 1 measured both candidate verifier architectures, and neither meets this profile ([ADR 0001](../adr/0001-stark-verifier-architecture.md), [go/no-go memo](../../research/stark-spike/README.md)). RISC Zero succinct proofs are 223,300–224,260 B (3.41–3.42× the 65,536 B cap), verify in 10.05–12.71 ms against a 4 ms target, use Poseidon2 as the only commitment hash, and have 41.57 bits of proven soundness. The Plonky3 fixed-shape proxy is 9.5–18.9× over the cap. Aggregating 16 ML-DSA-44 signatures costs +275.6% witness bytes versus native `0xc2`. The v1 activation soft fork therefore does not include `0xc6` or `OP_STARK_VERIFY`; `0xc6` stays reserved (Spec 01), and wallets MUST NOT create `0xc6` leaves. The fixed-shape verifier (§2.3 (b)) continues as a research track. This document describes a possible future soft fork. Its body is kept as design history with the Phase 1 measurements, and §5 rule 4 still applies to any future `0xc6`.
+
+## 1. Design rationale: a proof-verifier fork, then algorithms as circuits
 
 The main bottleneck in evolving the Bitcoin protocol is the governance cost of consensus changes. If consensus hard-coded `OP_CHECKFALCON`, `OP_CHECKDILITHIUM`, `OP_CHECKSQISIGN` one after another, every parameter change or newly found weakness would require the network's nodes to upgrade together.
 
-BitAgile introduces **proof-virtualized cryptography** under `leaf_version = 0xc6` (`SUITE_STARK_VM`). The scope of the claim is:
+This document studies **proof-virtualized cryptography** under the reserved `leaf_version = 0xc6` (`SUITE_STARK_VM`). If it were ever adopted, the scope of the claim would be:
 
-1. **One activation soft fork is required.** It introduces the BitAgile leaf versions, `OP_CHECKAGILESIG`, `OP_STARK_VERIFY` (a fixed verifier for a transparent, hash-based STARK with no trusted setup), and the lifecycle state machine (Spec 02).
-2. **After activation, new algorithms are data.** The verification logic of a new signature algorithm (lattice-, code-, multivariate-, or isogeny-based) is expressed as an algebraic intermediate representation (AIR) identified by a 32-byte commitment `air_vk_hash`. Adding such an algorithm as a `0xc6` plugin needs no consensus change, provided it fits the verifier architecture fixed by the activation fork (§2.3).
-3. **Plug-in use.** A wallet places the new algorithm's `air_vk_hash` in the `0xc6` leaf of a new receive or change `P2MR` output. No miner or full-node upgrade is needed for that output to be protected by the new algorithm.
+1. **A separate soft fork is required.** The BitAgile v1 activation fork introduces the `0xc2`/`0xc4` leaf versions, `OP_CHECKAGILESIG`, and the lifecycle state machine (Spec 02), but not `0xc6` (ADR 0001). A later proof-verifier fork would introduce `OP_STARK_VERIFY` (a fixed verifier for a transparent, hash-based STARK with no trusted setup) under `0xc6`.
+2. **After that fork, new algorithms are data.** The verification logic of a new signature algorithm (lattice-, code-, multivariate-, or isogeny-based) is expressed as an algebraic intermediate representation (AIR) identified by a 32-byte commitment `air_vk_hash`. Adding such an algorithm as a `0xc6` plugin needs no further consensus change, provided it fits the verifier architecture fixed by the proof-verifier fork (§2.3).
+3. **Plug-in use.** A wallet places the new algorithm's `air_vk_hash` in the `0xc6` leaf of a new receive or change `P2MR` output. No miner or full-node upgrade is needed for that output to be protected by the new algorithm. The extended four-leaf default tree with a `0xc6` leaf, removed from Spec 01 in v0.3.0, would become possible again only after such a fork.
 
 What this does **not** remove:
 
-- Lifecycle transitions (`S0 -> S1 -> S2`) for any suite are consensus-rule changes. They are scheduled through version bits or through the canary fast-track that the activation fork commits to in advance (Spec 02 §2.3).
+- Lifecycle transitions (`S0 -> S1 -> S2`) for any suite are consensus-rule changes. They are scheduled through version bits or through the canary fast-track that the v1 activation fork commits to in advance (Spec 02 §2.3).
 - A change to the `0xc6` verifier itself (new field, hash, or proof system), or a new native `leaf_version` suite, requires another soft fork.
 
 ## 2. On-chain fixed verifier kernel (`OP_STARK_VERIFY`)
@@ -44,9 +46,9 @@ When the `0xc6` leaf `<air_vk_hash> <account_pk_hash> OP_STARK_VERIFY` executes:
      - On `true`, pop the stack elements and push `0x01`.
      - On `false`, abort script execution immediately with `SCRIPT_ERR_STARK_VERIFY_FAILED` (following the `CHECKSIG` fail-fast rule, which blocks probing with invalid proofs).
 
-### 2.3 Verifier Architecture (Open — decided in Phase 1)
+### 2.3 Verifier Architecture (decided in Phase 1: ADR 0001)
 
-A verifier fixed in consensus can check proofs for arbitrary AIRs only if the circuit's constraints reach it as data. There are two ways to achieve this. `[DECIDED IN PHASE 1]`
+A verifier fixed in consensus can check proofs for arbitrary AIRs only if the circuit's constraints reach it as data. There are two ways to achieve this. `[DECIDED IN PHASE 1: ADR 0001 rejects (a) for consensus, keeps (b) as a research track, and leaves 0xc6 out of v1]`
 
 **(a) zkVM verifier.** The kernel verifies a STARK for a fixed zkVM (a fixed instruction-set AIR). Each signature algorithm is a guest program, and `air_vk_hash` is the program/image hash bound in the public inputs.
 
@@ -60,15 +62,15 @@ A verifier fixed in consensus can check proofs for arbitrary AIRs only if the ci
 | Determinism | Depends on a pinned zkVM version; any VM semantic change is a consensus change | Fully specified by the shape and the profile |
 | New trust placed in consensus | Trust in the zkVM design and its toolchain for every guest program | Trust in the universal-shape compiler for each plugin (off-chain; a wrong compile harms only users of that plugin) |
 
-The decision and its rationale will be recorded in ADR `docs/adr/0001-stark-verifier-architecture.md` (to be written in Phase 1).
+The decision and its rationale are recorded in ADR `docs/adr/0001-stark-verifier-architecture.md`.
 
 ### 2.4 Seed-Lifting proofs and the proof-size cap
 
-The seed-preimage rescue relation (Spec 02 §3) requires in-circuit `HMAC-SHA512` derivation and `secp256k1` scalar multiplication. Reported prior art (April 2026 bitcoin-dev zk-STARK BIP-86 recovery PoC, risc0) produces a ~1.7 MB proof that verifies in ~1.8 s. That is about 26 times `MAX_STARK_PROOF_BYTES = 65,536`, and the verification time exceeds the per-block VCU budget (Spec 02 §4). Fitting rescue proofs under the cap requires measured optimization or recursion into the `BA-STARK-v1` profile. This is evaluated in Phase 1 (benchmark C). `[UNMEASURED — Phase 1]` `[MEASURED Phase 1: C1-seed succinct 223,402 B (3.41× cap), 5.05 s prove on L4, 12.36 ms verify on M4 Pro (C/C1-seed_succinct_accel_cuda; P1b review addendum)]`
+The seed-preimage rescue relation (Spec 02 §3.2, a future rescue mechanism) requires in-circuit `HMAC-SHA512` derivation and `secp256k1` scalar multiplication. Reported prior art (April 2026 bitcoin-dev zk-STARK BIP-86 recovery PoC, risc0) produces a ~1.7 MB proof that verifies in ~1.8 s. That is about 26 times `MAX_STARK_PROOF_BYTES = 65,536`, and the verification time exceeds the per-block VCU budget (Spec 02 §4). Fitting rescue proofs under the cap requires measured optimization or recursion into the `BA-STARK-v1` profile. This is evaluated in Phase 1 (benchmark C). `[UNMEASURED — Phase 1]` `[MEASURED Phase 1: C1-seed succinct 223,402 B (3.41× cap), 5.05 s prove on L4, 12.36 ms verify on M4 Pro (C/C1-seed_succinct_accel_cuda; P1b review addendum)]`
 
 ## 3. Algorithm-as-AIR plugin process
 
-A third-party team that wants to add a new signature algorithm `NewSig` to BitAgile (for example an improved isogeny scheme) delivers three off-chain artifacts. No consensus coordination is needed once the activation fork is deployed, provided `NewSig` fits the chosen verifier architecture (§2.3).
+A third-party team that wants to add a new signature algorithm `NewSig` to BitAgile (for example an improved isogeny scheme) delivers three off-chain artifacts. No further consensus coordination would be needed once a proof-verifier fork (not part of v1) is deployed, provided `NewSig` fits the chosen verifier architecture (§2.3).
 
 1. **Write the verification circuit**: use the BitAgile SDK (based on the `Plonky3` AIR interface) to implement `NewSig::verify_in_circuit(pk, msg_hash, sig)`. Under option (b) of §2.3, the circuit is constrained to a trace width `W <= 64` and constraint degree `<= 3` to fit the fixed universal-shape verifier. Under option (a), it is a guest program for the pinned zkVM.
 2. **Compute the circuit fingerprint**: how `air_vk_hash` is derived depends on the §2.3 decision.
