@@ -3,7 +3,7 @@
 - **Reviewer**: Claude
 - **Date**: 2026-12-10
 - **Reviewed**: PR #18, commit `a0bbbc3` (DCO signed-off ✅)
-- **Verdict**: **CHANGES REQUESTED** (two blocking, small; the guest and measurements are accepted)
+- **Verdict**: **PASS** (re-review 2026-12-10 of `fb33233`). Original verdict: CHANGES REQUESTED
 
 ## What I re-ran
 
@@ -36,3 +36,16 @@ Correct against BIP-32 / BIP-86 / BIP-341: master key from `HMAC-SHA512("Bitcoin
 - **The relation as specified (C1, from the 64-byte seed) is cheap: 981,268 cycles, 2 segments** with the `sha2`/`k256` precompiles (13.9 M without them). Estimated ~2–4 min to prove on a laptop CPU, which would meet the PRD's ≤ 10 min consumer-laptop target. To be confirmed by an actual prove.
 - **PBKDF2 dominates C2:** 63.8 M cycles (65 segments) for 2,048 iterations, because RISC Zero accelerates SHA-256 but not SHA-512. C1 is sufficient for soundness (a quantum attacker can't invert HMAC-SHA512 from the public key), so the product track should prove C1, not C2.
 - **Proof size is unchanged by the relation:** the succinct receipt is 223,402 B (journal 88 B), still 3.4× over the 65,536 B cap; verify ~10.1 ms on the M4 Pro, 2.5× over 4 ms. Off-chain seed-ownership proofs don't have the cap problem.
+
+## Re-review (2026-12-10, commit `fb33233`)
+
+| Blocking item | Result |
+| :--- | :--- |
+| 1. Restore P1a rows | ✅ `A mldsa44_1x_{composite,succinct}_accel` are byte-identical to `main` before P1b (`694c073`); the regression run is kept as `*_accel_p1b`. All 36 rows have 21 fields. |
+| 2. Notebook image-ID check | ✅ Cell 6 compares the Colab `host image-id` output with `results/raw/zkvm_image_ids.json` and raises before any proving (stages run in cell 8). |
+
+Non-blocking notes from the first review remain open (the `accelerators` column convention, documenting the canonical non-Docker build, the strictness of `scalar_from_be_bytes_strict`).
+
+### Process
+
+PR #18 was merged at `a0bbbc3` **before** the fix commit `fb33233` was pushed, so `main` was missing the fixes. They reach `main` through the review PR that carries this file. Merge only after `review.md` says PASS; branch protection plus a review-gate check would enforce that.
