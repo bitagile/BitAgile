@@ -3,10 +3,25 @@
 
 import csv
 import pathlib
+import re
 import sys
 
 MLDSA44_NATIVE_WITNESS_BYTES = 3732  # 1,312 B pubkey + 2,420 B signature (Spec 04 / P1a PRD R6)
 MAX_STARK_PROOF_BYTES = 65536        # 64 KiB cap (Spec 03 §2.1)
+
+
+def extract_device(row: dict) -> str:
+    notes = row.get("notes", "")
+    m = re.search(r"prover_device=([^;,\s]+)", notes)
+    if m:
+        return m.group(1).lower()
+    if "cpu-only" in notes:
+        return "cpu"
+    variant = row.get("variant", "")
+    for dev in ("cuda", "metal"):
+        if variant.endswith(f"_{dev}"):
+            return dev
+    return "cpu"
 
 
 def main() -> None:
@@ -26,6 +41,7 @@ def main() -> None:
         "",
         "Generated automatically from `results/results.csv` by `gen_report.py`.",
         "- `verifier_peak_rss_mib` reports **net** verifier peak RSS above the `noop` baseline (`raw_peak_rss_mib - verifier_baseline_rss_mib`); raw RSS is also logged in `notes`.",
+        "- Rows from different prover devices (`cpu`, `cuda`, `metal`) are kept strictly separate with their exact hardware/GPU model recorded.",
         "- Spec 03 / Spec 02 reference targets: `MAX_STARK_PROOF_BYTES = 65,536 B`, verify time `<= 4.0 ms`, verifier memory `<= 4.0 MiB`.",
         "",
     ]
@@ -33,12 +49,13 @@ def main() -> None:
     zkvm_rows = [r for r in rows if r["bench_id"] in ("A", "B", "C")]
     if zkvm_rows:
         lines.extend([
-            "## 1. RISC Zero zkVM Benchmarks (`A`: 1x ML-DSA-44, `B`: 16x ML-DSA-44)",
+            "## 1. RISC Zero zkVM Benchmarks (`A`: 1x ML-DSA-44, `B`: 16x ML-DSA-44, `C`: Seed-Lifting)",
             "",
-            "| Bench | Variant | Kind | Accel | Items | Total Cycles | Prove (s) | Verify (ms) | Proof+Journal (B) | Journal (B) | Net Verifier RSS (MiB) | Baseline RSS (MiB) | Hash | Claimed Sec (bits) |",
-            "| :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- | ---: |",
+            "| Bench | Variant | Device | Hardware / GPU | Kind | Accel | Items | Total Cycles | Prove (s) | Verify (ms) | Proof+Journal (B) | Journal (B) | Net Verifier RSS (MiB) | Baseline RSS (MiB) | Hash | Claimed Sec (bits) |",
+            "| :--- | :--- | :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- | :--- |",
         ])
         for r in zkvm_rows:
+            dev = extract_device(r)
             cyc = f"{int(r['cycles_or_rows']):,}" if r["cycles_or_rows"].isdigit() else r["cycles_or_rows"]
             prove_s = f"{float(r['prove_s']):.3f}" if r["prove_s"].replace(".", "", 1).isdigit() else r["prove_s"]
             verify_ms = f"{float(r['verify_ms']):.3f}" if r["verify_ms"].replace(".", "", 1).isdigit() else r["verify_ms"]
@@ -47,7 +64,7 @@ def main() -> None:
             peak_rss = f"{float(r['verifier_peak_rss_mib']):.2f}" if r["verifier_peak_rss_mib"].replace(".", "", 1).isdigit() else r["verifier_peak_rss_mib"]
             base_rss = f"{float(r['verifier_baseline_rss_mib']):.2f}" if r["verifier_baseline_rss_mib"].replace(".", "", 1).isdigit() else r["verifier_baseline_rss_mib"]
             lines.append(
-                f"| `{r['bench_id']}` | `{r['variant']}` | `{r['proof_kind']}` | `{r['accelerators']}` | "
+                f"| `{r['bench_id']}` | `{r['variant']}` | `{dev}` | {r['hardware']} | `{r['proof_kind']}` | `{r['accelerators']}` | "
                 f"{r['n_items']} | {cyc} | {prove_s} | "
                 f"{verify_ms} | {pbytes} | {jbytes} | "
                 f"{peak_rss} | {base_rss} | "
@@ -62,13 +79,14 @@ def main() -> None:
                 "",
                 f"Native `0xc2` ML-DSA-44 witness baseline: **{MLDSA44_NATIVE_WITNESS_BYTES:,} B / input** (`1,312 B` pubkey + `2,420 B` signature; `16 x 3,732 B = {16 * MLDSA44_NATIVE_WITNESS_BYTES:,} B` total, excluding script/control block).",
                 "",
-                "| Variant | Proof Kind | Accelerators | Total `proof_bytes` (B) | Amortized `proof_bytes / 16` (B/input) | Native `0xc2` (B/input) | Delta vs. Native (%) | Fits 64 KiB Cap? |",
-                "| :--- | :--- | :--- | ---: | ---: | ---: | ---: | :--- |",
+                "| Variant | Device | Hardware / GPU | Proof Kind | Accelerators | Total `proof_bytes` (B) | Amortized `proof_bytes / 16` (B/input) | Native `0xc2` (B/input) | Delta vs. Native (%) | Fits 64 KiB Cap? |",
+                "| :--- | :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: | :--- |",
             ])
             for r in b_rows:
+                dev = extract_device(r)
                 if not r["proof_bytes"].isdigit():
                     lines.append(
-                        f"| `{r['variant']}` | `{r['proof_kind']}` | `{r['accelerators']}` | "
+                        f"| `{r['variant']}` | `{dev}` | {r['hardware']} | `{r['proof_kind']}` | `{r['accelerators']}` | "
                         f"{r['proof_bytes']} | n/a | {MLDSA44_NATIVE_WITNESS_BYTES:,} | n/a ({r['prove_s']}) | n/a |"
                     )
                     continue
@@ -78,7 +96,7 @@ def main() -> None:
                 sign_str = f"{saving_pct:+.2f}% ({'saved' if saving_pct >= 0 else 'overhead'})"
                 fits = "Yes" if pb <= MAX_STARK_PROOF_BYTES else f"No ({pb / MAX_STARK_PROOF_BYTES:.2f}x cap)"
                 lines.append(
-                    f"| `{r['variant']}` | `{r['proof_kind']}` | `{r['accelerators']}` | "
+                    f"| `{r['variant']}` | `{dev}` | {r['hardware']} | `{r['proof_kind']}` | `{r['accelerators']}` | "
                     f"{pb:,} | {per_in:,.1f} | {MLDSA44_NATIVE_WITNESS_BYTES:,} | {sign_str} | {fits} |"
                 )
             lines.append("")
