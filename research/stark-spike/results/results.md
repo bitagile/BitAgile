@@ -17,6 +17,10 @@ Generated automatically from `results/results.csv` by `gen_report.py`.
 | `B` | `mldsa44_16x_succinct_accel` | `cpu` | Apple M4 Pro (14c, 48GiB) | `succinct` | `keccak+sha2-precompile` | 16 | 37,985,053 | timeout(>3600s) | n/a | n/a | 517 | n/a | 2.47 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
 | `B` | `mldsa44_16x_composite_sw` | `cpu` | Apple M4 Pro (14c, 48GiB) | `composite` | `none` | 16 | 89,233,448 | timeout(>3600s) | n/a | n/a | 517 | n/a | 2.47 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
 | `B` | `mldsa44_16x_succinct_sw` | `cpu` | Apple M4 Pro (14c, 48GiB) | `succinct` | `none` | 16 | 89,233,448 | timeout(>3600s) | n/a | n/a | 517 | n/a | 2.47 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
+| `B` | `mldsa44_16x_composite_accel_cuda` | `cuda` | Intel(R) Xeon(R) CPU @ 2.20GHz (12c, 52GiB) + NVIDIA L4 (23034 MiB) | `composite` | `keccak+sha2-precompile+cuda` | 16 | 41,943,040 | 113.333 | 1170.663 | 11,478,927 | 517 | 25.57 | 12.12 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
+| `B` | `mldsa44_16x_succinct_accel_cuda` | `cuda` | Intel(R) Xeon(R) CPU @ 2.20GHz (12c, 52GiB) + NVIDIA L4 (23034 MiB) | `succinct` | `keccak+sha2-precompile+cuda` | 16 | 41,943,040 | 154.553 | 23.088 | 224,260 | 517 | 2.88 | 12.12 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
+| `B` | `mldsa44_16x_composite_sw_cuda` | `cuda` | Intel(R) Xeon(R) CPU @ 2.20GHz (12c, 52GiB) + NVIDIA L4 (23034 MiB) | `composite` | `cuda` | 16 | 96,468,992 | 243.899 | 2635.673 | 25,886,826 | 517 | 52.25 | 12.12 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
+| `B` | `mldsa44_16x_succinct_sw_cuda` | `cuda` | Intel(R) Xeon(R) CPU @ 2.20GHz (12c, 52GiB) + NVIDIA L4 (23034 MiB) | `succinct` | `cuda` | 16 | 96,468,992 | 337.860 | 23.017 | 224,260 | 517 | 2.75 | 12.12 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
 
 ### Derived Metric for Benchmark B (`n = 16` Cross-Input Aggregation vs. Native `0xc2` ML-DSA-44)
 
@@ -28,6 +32,10 @@ Native `0xc2` ML-DSA-44 witness baseline: **3,732 B / input** (`1,312 B` pubkey 
 | `mldsa44_16x_succinct_accel` | `cpu` | Apple M4 Pro (14c, 48GiB) | `succinct` | `keccak+sha2-precompile` | n/a | n/a | 3,732 | n/a (timeout(>3600s)) | n/a |
 | `mldsa44_16x_composite_sw` | `cpu` | Apple M4 Pro (14c, 48GiB) | `composite` | `none` | n/a | n/a | 3,732 | n/a (timeout(>3600s)) | n/a |
 | `mldsa44_16x_succinct_sw` | `cpu` | Apple M4 Pro (14c, 48GiB) | `succinct` | `none` | n/a | n/a | 3,732 | n/a (timeout(>3600s)) | n/a |
+| `mldsa44_16x_composite_accel_cuda` | `cuda` | Intel(R) Xeon(R) CPU @ 2.20GHz (12c, 52GiB) + NVIDIA L4 (23034 MiB) | `composite` | `keccak+sha2-precompile+cuda` | 11,478,927 | 717,432.9 | 3,732 | -19123.82% (overhead) | No (175.15x cap) |
+| `mldsa44_16x_succinct_accel_cuda` | `cuda` | Intel(R) Xeon(R) CPU @ 2.20GHz (12c, 52GiB) + NVIDIA L4 (23034 MiB) | `succinct` | `keccak+sha2-precompile+cuda` | 224,260 | 14,016.2 | 3,732 | -275.57% (overhead) | No (3.42x cap) |
+| `mldsa44_16x_composite_sw_cuda` | `cuda` | Intel(R) Xeon(R) CPU @ 2.20GHz (12c, 52GiB) + NVIDIA L4 (23034 MiB) | `composite` | `cuda` | 25,886,826 | 1,617,926.6 | 3,732 | -43252.80% (overhead) | No (395.00x cap) |
+| `mldsa44_16x_succinct_sw_cuda` | `cuda` | Intel(R) Xeon(R) CPU @ 2.20GHz (12c, 52GiB) + NVIDIA L4 (23034 MiB) | `succinct` | `cuda` | 224,260 | 14,016.2 | 3,732 | -275.57% (overhead) | No (3.42x cap) |
 
 ## 2. Plonky3 Fixed-Shape AIR Probe (`P3`: `KeccakAir` over `KoalaBear`)
 

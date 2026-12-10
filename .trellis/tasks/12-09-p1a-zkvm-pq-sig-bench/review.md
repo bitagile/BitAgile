@@ -48,3 +48,26 @@ After items 1–3, Claude re-checks the diff (lockfiles present, labels match th
 ### Process (still open)
 
 - Commit `3e8d10b` again has no DCO `Signed-off-by`, and PR #10 was again merged before re-review. Not blocking for research code, but both must stop before any code lands under `crates/`.
+
+## Addendum: Benchmark B measured on Colab GPU (2026-12-10)
+
+Run by the project owner with `research/stark-spike/colab/stark_spike_cuda.ipynb` on an NVIDIA L4 (23 GiB) + Xeon 2.2 GHz (12c), from `main` @ `fdd99fc`. Archive: `bitagile_stark_spike_cuda_nvidia_l4_20261210_040204Z.tar.gz` (kept by the owner, not committed).
+
+| Variant (device=cuda) | Prove | Proof bytes | Per input | vs native ML-DSA-44 (3,732 B) | Verify (Colab Xeon CPU) | Verifier net RSS |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 16× succinct, accel | 154.6 s | 224,260 | 14,016 B | **+275.6%** (3.76×) | 23.1 ms | 2.88 MiB |
+| 16× succinct, sw | 337.9 s | 224,260 | 14,016 B | +275.6% | 23.0 ms | 2.75 MiB |
+| 16× composite, accel | 113.3 s | 11,478,927 | 717 KB | — | 1,171 ms | 25.6 MiB |
+| 16× composite, sw | 243.9 s | 25,886,826 | 1.6 MB | — | 2,636 ms | 52.3 MiB |
+
+Checks done by the reviewer:
+- Receipt SHA-256 of both downloaded succinct receipts matches the `receipt_sha256` in the prove JSON.
+- Negative tamper runs rejected in both modes (`NEGATIVE_TEST_REJECTED`).
+- The derived P1a estimate (~223,780 B for a 16-input succinct receipt) is now **measured**: 224,260 B (seal 222,668 B, identical to n = 1; journal 517 B).
+
+Conclusions for P1d:
+- **Aggregation does not pay at N = 16 with RISC Zero.** A succinct receipt costs ~3.8× the witness bytes of 16 native ML-DSA-44 signatures, and is 3.42× over the 65,536 B cap. The ≥ 60% saving target fails by a wide margin. Break-even vs native would need N ≈ 60 inputs per proof, and the cap is still exceeded at any N.
+- Succinct verify time is constant in N (same seal); it is machine-dependent: ~10 ms on the M4 Pro (n = 1, P1a) vs ~23 ms on the Colab Xeon. **Pending:** verify the two CUDA succinct receipts on the reference Mac. The reviewer environment has no RISC Zero toolchain; the owner runs `host verify <receipt>` there.
+- GPU proving makes 16× ML-DSA-44 practical (~2.5 min on an L4). Proving time is no longer the blocker for option (a); size, verify latency, Poseidon2-only commitments, and the proven 41.57-bit bound are.
+
+Data fix in the same change: 8 A/B rows in `results.csv` had 22 fields because commit `3e8d10b` hand-edited `notes` with an unquoted comma (`ipc(r0vm-3.1.0,cpu-only;...)`). The Colab run rewrote the file with Python's `csv` module; the committed file now has 21 fields on every row. The original P1a review's field check was wrong (it tested values, not extra keys) and missed this.
