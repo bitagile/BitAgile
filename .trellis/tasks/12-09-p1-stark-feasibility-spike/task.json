@@ -22,7 +22,8 @@
     "12-09-p1a-zkvm-pq-sig-bench",
     "12-09-p1b-zkvm-seed-lifting-bench",
     "12-09-p1c-plonky3-fixed-air-probe",
-    "12-09-p1d-verifier-adr-go-no-go"
+    "12-09-p1d-verifier-adr-go-no-go",
+    "12-11-p1b2-reproducible-guests-crossplatform"
   ],
   "parent": null,
   "relatedFiles": [],

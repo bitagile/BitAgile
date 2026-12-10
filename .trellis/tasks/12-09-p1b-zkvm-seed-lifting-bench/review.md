@@ -49,3 +49,11 @@ Non-blocking notes from the first review remain open (the `accelerators` column 
 ### Process
 
 PR #18 was merged at `a0bbbc3` **before** the fix commit `fb33233` was pushed, so `main` was missing the fixes. They reach `main` through the review PR that carries this file. Merge only after `review.md` says PASS; branch protection plus a review-gate check would enforce that.
+
+## Addendum (2026-12-11): reproducibility does not hold across platforms
+
+The Colab L4/T4 runs built all four guests on x86_64 Linux and got **different image IDs** from the reference Mac (aarch64), even though two checkout paths on the Mac matched. The non-Docker build therefore does not satisfy Spec 03 §5 rule 4. My first review only tested reproducibility on one machine and missed this.
+
+- Workaround: commit `a12a13c` (`host export-elfs`, `BITAGILE_GUEST_ELF_DIR`). Colab proves with the Mac-built ELFs, so its receipts verify on the Mac.
+- Fix: follow-up task `12-11-p1b2-reproducible-guests-crossplatform` (canonical Docker build, two-platform CI check).
+- For P1d: cross-platform reproducibility of the verifying key is a real engineering cost of the zkVM option and has to be counted.

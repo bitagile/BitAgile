@@ -1,0 +1,5 @@
+{"file": ".trellis/tasks/12-09-p1-stark-feasibility-spike/design.md", "reason": "Shared conventions and handoff format"}
+{"file": "docs/specs/03-stark-crypto-vm.md", "reason": "§5 rule 4: reproducible verifying keys"}
+{"file": "docs/specs/04-mvp-engineering-spec.md", "reason": "§3.2 rule 6: two-platform CI build"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Reproducible builds, lockfiles, recorded image IDs"}
+{"file": ".trellis/tasks/12-09-p1b-zkvm-seed-lifting-bench/review.md", "reason": "P1b review and the reproducibility notes"}
