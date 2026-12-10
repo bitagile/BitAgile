@@ -1,0 +1,29 @@
+{
+  "bench_id": "C",
+  "variant": "C2-pbkdf-1_succinct_accel",
+  "stack": "risc0-zkvm",
+  "stack_version": "3.1.0",
+  "prover_backend": "ipc",
+  "proof_kind": "succinct",
+  "hash_in_commitments": "poseidon2",
+  "image_id": "31ff20e1bf74b01629c55c6b165a2af6539622d68b3c87b049a8a9b459c135b9",
+  "segment_limit_po2": null,
+  "n_items": 1,
+  "total_cycles": 1179648,
+  "user_cycles": 1042038,
+  "paging_cycles": 77990,
+  "reserved_cycles": 59620,
+  "segments": 2,
+  "runs": 1,
+  "prove_times_s": [
+    111.257488958
+  ],
+  "prove_median_s": 111.257488958,
+  "proof_bytes": 223402,
+  "seal_only_bytes": 222668,
+  "journal_bytes": 88,
+  "receipt_sha256": "dc26ef96593f57b5aedb3a0e5485cc5dd6b32d373ac50b5065be23b64fd8844d",
+  "non_standard": true,
+  "target_output_key": "281d4f8b06455fc597cb565341104fd35bb8d54611c39b6f99fcdb454efa3f4b",
+  "accelerators": "sha2+k256-precompile"
+}

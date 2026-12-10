@@ -27,16 +27,30 @@ Standalone RISC Zero workspace measuring the proving cost, proof size, verificat
 ## 3. Build & Reproduction
 
 ```bash
-# Run deterministic vector unit tests on host
+# Run deterministic vector unit tests on host (ML-DSA-44 + BIP-86 Seed-Lifting)
 cd research/stark-spike/zkvm
 cargo test --release
 
-# Run Benchmark A (n = 1) and Benchmark B (n = 16) end-to-end from repo root
+# Print reproducible guest image IDs (mldsa_verify, mldsa_verify_accel, seed_lift, seed_lift_accel)
+cargo run --release -p host -- image-id
+
+# Run Benchmark A (n = 1), B (n = 16), and C (Seed-Lifting) end-to-end from repo root
 ./research/stark-spike/run.sh a
 ./research/stark-spike/run.sh b
+./research/stark-spike/run.sh c
 
-# Negative tamper checks (flips 1 bit of sig_0; verifies all_valid == false and exits non-zero)
+# Negative tamper checks (flips 1 bit of sig_0 for A/B, or 1 bit of seed for C; exits non-zero)
 cd research/stark-spike/zkvm
 cargo run --release -p host -- negative A
 cargo run --release -p host -- negative B
+cargo run --release -p host -- negative C
 ```
+
+## 4. Benchmark C (`P1b`: Seed-Lifting) & Reproducible Guest Builds
+
+- **Guests**: `methods/seed-lift` (pure software `sha2`, `hmac`, `pbkdf2`, `k256`) and `methods/seed-lift-accel` (patched RISC Zero `sha2` `sha2-v0.10.9-risczero.0`, `k256` `k256/v0.13.4-risczero.1`, and `crypto-bigint` `v0.5.5-risczero.0`).
+- **Variants**: `C1-seed` (64-byte seed -> BIP-32 `m/86'/0'/0'/0/0` -> BIP-341 TapTweak `Q`), `C2-mnemonic` (standard 2,048-iteration BIP-39 PBKDF2-HMAC-SHA512 + `C1-seed`), and non-standard scaling variants `C2-pbkdf-{1,64,512}`.
+- **Reproducible Guest ELFs**:
+  - Supports `RISC0_USE_DOCKER=1` (`DockerOptionsBuilder`, `r0.1.97.0`) when a Docker daemon is available.
+  - When Docker is unavailable (e.g., macOS sandbox or Google Colab container), all four guest `Cargo.toml` manifests enforce deterministic compilation via `[profile.release]` (`debug = false`, `strip = "symbols"`, `lto = "thin"`, `codegen-units = 1`), `[package.metadata.risc0] rustc-flags = ["-C", "strip=symbols", "-Z", "location-detail=none", "-Z", "remap-cwd-prefix=/src"]`, pinned `rzup install rust 1.97.0`, and committed `Cargo.lock` files.
+  - `host verify` prints both `expected_image_id` and `claimed_image_id` on any verification mismatch.

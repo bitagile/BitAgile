@@ -6,11 +6,12 @@ export PATH="$HOME/.risc0/bin:$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-PROVER_DEVICE="$(printf '%s' "${PROVER_DEVICE:-cpu}" | tr '[:upper:]' '[:lower:]')"
+BITAGILE_PROVER_DEVICE="$(printf '%s' "${BITAGILE_PROVER_DEVICE:-${PROVER_DEVICE:-cpu}}" | tr '[:upper:]' '[:lower:]')"
+PROVER_DEVICE="$BITAGILE_PROVER_DEVICE"
 case "$PROVER_DEVICE" in
   cpu|cuda|metal) ;;
   *)
-    echo "ERROR: Invalid PROVER_DEVICE='${PROVER_DEVICE}'. Expected one of: cpu, cuda, metal." >&2
+    echo "ERROR: Invalid BITAGILE_PROVER_DEVICE='${PROVER_DEVICE}'. Expected one of: cpu, cuda, metal." >&2
     exit 2
     ;;
 esac
