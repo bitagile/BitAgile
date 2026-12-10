@@ -17,7 +17,7 @@ RISC Zero 3.x has a `cuda` cargo feature (implies `prove`; requires the CUDA too
 
 - **Host feature.** Add a host cargo feature `cuda` that enables `risc0-zkvm/cuda` and proves **in-process** (`default_prover()` with the local prover), not through the `r0vm` IPC client used in P1a. Record `prover_backend=local-cuda` in the raw prove JSON. The default build (no feature) must stay exactly as in P1a.
 - **Device selection.** `run.sh` reads `BITAGILE_PROVER_DEVICE` (already read by `run.sh` since P1a's fix; extend it, don't add a second variable) (`cpu` default, `cuda`, `metal`) and passes it into the row's `accelerators` column as `;device=<x>`, and the GPU model into `hardware` (e.g. `Colab NVIDIA L4 24GB + <CPU model>`, from `nvidia-smi --query-gpu=name,memory.total --format=csv,noheader`).
-- **Notebook.** `research/stark-spike/colab/bitagile_stark_spike.ipynb`, with these cells in order:
+- **Notebook.** Extend the existing `research/stark-spike/colab/stark_spike_cuda.ipynb` (added in PR #12; don't create a second notebook), with these cells in order:
   1. Print `nvidia-smi`, `nvcc --version`, CPU model, RAM. Fail early if no GPU.
   2. Install Rust via rustup and the RISC Zero toolchain via `rzup` at **exactly** the version pinned in `zkvm/Cargo.lock` (3.1.0 unless P1a's lockfile says otherwise).
   3. Anonymous `git clone https://github.com/bitagile/BitAgile` and `git checkout <commit>` (a form field; default = the P1b commit). No GitHub credentials in the notebook.
@@ -41,6 +41,19 @@ A Colab CUDA receipt failed to verify on the reference Mac because the guest ima
 - On a verify mismatch, `host verify` prints both the receipt's claimed image ID and the locally expected one.
 - Acceptance: the image IDs printed on the Mac and in Colab are identical, and a receipt proved in Colab verifies on the Mac. Include both outputs in the handoff.
 - After this lands, the owner re-runs the Colab notebook. Benchmark B's succinct receipt is then verified on the Mac to fill in the missing Mac verify time (P1a review addendum). The earlier attempt to prove B locally on the Mac through `r0vm` IPC failed after ~43 min (`rx len failed`, Metal apparently not used); don't rely on local Mac proving.
+
+### Notebook follow-ups from the review of PR #12 (required)
+
+- Default `REPO_BRANCH = "main"` and `gpuType = "L4"` in the notebook metadata.
+- Implement the GPU out-of-memory retry: on a CUDA OOM, retry with `segment_limit_po2` 19, then 18, and record the value in `notes`.
+- Pin the RISC Zero Rust toolchain in `rzup install rust <version>` to the version recorded in `zkvm/README.md`.
+- Build guests reproducibly in Colab too (see the section above); print the image IDs right after the build step.
+- Stage B already has CUDA rows in `results.csv`. Re-run it only to obtain receipts built with the reproducible guest, and label those rows with the new `image_id`.
+
+### Git rules (required)
+
+- Work on a branch named `feat/p1b-seed-lifting`. Commit with `git commit -s` (DCO sign-off on every commit).
+- Open a PR into `main` but **do not merge it**. Write `handoff.md` in the same PR. The owner merges only after Claude's `review.md` says PASS.
 
 2. **Native reference first**
    - In the host, implement the full relation natively with standard crates (`bip39`, `bitcoin` or `bip32` + `k256`/`secp256k1`).
