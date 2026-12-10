@@ -1,0 +1,30 @@
+{
+  "bench_id": "B",
+  "variant": "mldsa44_16x_composite_sw",
+  "stack": "risc0-zkvm",
+  "stack_version": "3.1.0",
+  "prover_backend": "local-cuda",
+  "proof_kind": "composite",
+  "hash_in_commitments": "poseidon2",
+  "image_id": "4394c5b0a314fd9d6bd9677efece18814e511bd88ceb25dd79383817172cb766",
+  "segment_limit_po2": null,
+  "n_items": 16,
+  "total_cycles": 92536832,
+  "user_cycles": 86239309,
+  "paging_cycles": 3632105,
+  "reserved_cycles": 2665418,
+  "segments": 89,
+  "runs": 3,
+  "prove_times_s": [
+    233.034780701,
+    233.81769839,
+    232.505363028
+  ],
+  "prove_median_s": 233.034780701,
+  "proof_bytes": 25017256,
+  "seal_only_bytes": 24999548,
+  "journal_bytes": 517,
+  "receipt_sha256": "961ad3a2de4835f512c2a117cef12114cf1464481cce8a375fb1570935b7b8a9",
+  "native_mldsa44_witness_bytes_per_input": 3732,
+  "accelerators": "none"
+}

@@ -57,3 +57,26 @@ The Colab L4/T4 runs built all four guests on x86_64 Linux and got **different i
 - Workaround: commit `a12a13c` (`host export-elfs`, `BITAGILE_GUEST_ELF_DIR`). Colab proves with the Mac-built ELFs, so its receipts verify on the Mac.
 - Fix: follow-up task `12-11-p1b2-reproducible-guests-crossplatform` (canonical Docker build, two-platform CI check).
 - For P1d: cross-platform reproducibility of the verifying key is a real engineering cost of the zkVM option and has to be counted.
+
+## Addendum (2026-12-11): Benchmark C proved on Colab L4, verified on the reference Mac
+
+Run by Claude with the Colab CLI on an NVIDIA L4, branch `fix/prebuilt-guest-elfs` @ `0c9e0db`. Guests were loaded from the Mac-exported ELFs (`BITAGILE_GUEST_ELF_DIR`). The notebook's image-ID check passed for all four guests. Bundle: `bitagile_stark_spike_cuda_nvidia_l4_20261210_173528Z.tar.gz` (kept locally by the owner, not committed).
+
+| Variant (succinct, sha2+k256 precompiles) | Cycles / segments | Prove, L4 (1 run) | Proof bytes | Verify, Colab Xeon | **Verify, reference Mac** |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| C1-seed (64-byte seed) | 1,114,112 / 2 | **5.0 s** | 223,402 | 23.1 ms | **12.36 ms** |
+| C2-pbkdf-512 *(non-standard)* | 17,825,792 / 17 | 61.1 s | 223,402 | 23.2 ms | 12.53 ms |
+| C2-mnemonic (2,048 iters) | 67,633,152 / 65 | 232.6 s | 223,402 | 23.2 ms | 12.71 ms |
+| B 16× ML-DSA-44, accel (`_repro`) | 41,943,040 / 40 | 142.2 s | 224,260 | 23.2 ms | **12.40 ms** |
+| B 16× ML-DSA-44, sw (`_repro`) | 96,468,992 / 92 | 323.0 s | 224,260 | 23.1 ms | 12.57 ms |
+
+- All five succinct receipts verify on the Mac (`host verify --iters 10`). `target_output_key` for C1 and C2-mnemonic is the BIP-86 vector `a60869f0…`; C2-pbkdf-512 gives a different key, as expected for a non-standard iteration count.
+- Mac verifier RSS (raw, `/usr/bin/time -l`, one verify): 7.06 MiB (C1), 6.89 MiB (B) against a 2.78 MiB no-op baseline, i.e. ≈ 4.1–4.3 MiB net. That is slightly above the 4 MiB target and higher than P1a's 2.27 MiB net; the ELF-loading override adds memory. Measure again once guests are reproducible and embedded.
+- The Mac verify time is ~12.4 ms against P1a's 10.05 ms for the same seal size. A different run on the same machine, same receipt size; treat ~10–12.5 ms as the range.
+- Prove times here are **one run** (the notebook asks for 3; the C path recorded 1). Treat them as indicative.
+- The notebook prunes earlier rows for the same bench/variant/device. The new B rows would have replaced the accepted 2026-12-10 L4 rows, so they were renamed `*_repro` and the earlier rows kept unchanged. Follow-up: stop the notebook and `run.sh` from deleting existing rows.
+
+### Findings for P1d
+- **C1 (the relation as specified) proves in ~5 s on an L4.** The executor shows 2 segments; P1a/P1b CPU data (~55–115 s per segment on the M4 Pro without Metal) puts a laptop CPU at roughly 2–4 min. That is inside the PRD's ≤ 10 min consumer-laptop target, **estimated** until a laptop run is measured.
+- **The off-chain seed-ownership product is technically viable**: seconds on a GPU, minutes on a laptop CPU, ~218 KB proof, ~12 ms verify.
+- **On-chain `0xc6` via RISC Zero still fails** on size (3.4× the 65,536 B cap), verify latency (~3× the 4 ms budget), Poseidon2-only commitments, and a proven soundness of 41.57 bits.

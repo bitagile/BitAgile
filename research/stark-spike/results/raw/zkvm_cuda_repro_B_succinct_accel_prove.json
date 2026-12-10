@@ -1,0 +1,28 @@
+{
+  "bench_id": "B",
+  "variant": "mldsa44_16x_succinct_accel",
+  "stack": "risc0-zkvm",
+  "stack_version": "3.1.0",
+  "prover_backend": "local-cuda",
+  "proof_kind": "succinct",
+  "hash_in_commitments": "poseidon2",
+  "image_id": "8e80656ca80349150e2d89e52f0cf2ed03aebcf32e8d56f965c59600fadc6031",
+  "segment_limit_po2": null,
+  "n_items": 16,
+  "total_cycles": 38797312,
+  "user_cycles": 35222960,
+  "paging_cycles": 2346636,
+  "reserved_cycles": 1227716,
+  "segments": 37,
+  "runs": 1,
+  "prove_times_s": [
+    142.245075155
+  ],
+  "prove_median_s": 142.245075155,
+  "proof_bytes": 224260,
+  "seal_only_bytes": 222668,
+  "journal_bytes": 517,
+  "receipt_sha256": "8efda3524c048f7f26fb73c532a0290257e387c68359ffdfbcd9532dfa3c6e5f",
+  "native_mldsa44_witness_bytes_per_input": 3732,
+  "accelerators": "keccak+sha2-precompile"
+}
