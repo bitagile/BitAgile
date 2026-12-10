@@ -338,7 +338,27 @@ fn main() {
             println!("exported 4 guest ELFs to {}", dir.display());
         }
         Command::ImageId => {
+            let using_elf_dir = std::env::var("BITAGILE_GUEST_ELF_DIR")
+                .map(|v| !v.is_empty())
+                .unwrap_or(false);
+            let build_mode = if using_elf_dir {
+                "prebuilt-elf-dir"
+            } else if methods::GUEST_BUILD_CANONICAL {
+                "canonical-docker"
+            } else {
+                eprintln!(
+                    "WARNING: guest ELFs were built without RISC0_USE_DOCKER=1 (non-canonical; local iteration only)"
+                );
+                "non-canonical"
+            };
+            let docker_tag = if using_elf_dir {
+                None
+            } else {
+                methods::GUEST_DOCKER_TAG
+            };
             let out = serde_json::json!({
+                "build_mode": build_mode,
+                "docker_tag": docker_tag,
                 "mldsa_verify": image_id_hex(select_mldsa_guest(false).1),
                 "mldsa_verify_accel": image_id_hex(select_mldsa_guest(true).1),
                 "seed_lift": image_id_hex(select_seed_lift_guest(false).1),

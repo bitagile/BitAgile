@@ -17,6 +17,8 @@ fn main() {
     if use_docker {
         let tag = env::var("RISC0_DOCKER_CONTAINER_TAG")
             .unwrap_or_else(|_| DEFAULT_GUEST_DOCKER_TAG.to_string());
+        println!("cargo:rustc-env=BITAGILE_GUEST_BUILD_CANONICAL=1");
+        println!("cargo:rustc-env=BITAGILE_GUEST_DOCKER_TAG={tag}");
         let docker_opts = DockerOptionsBuilder::default()
             .root_dir("..")
             .docker_container_tag(tag)
@@ -38,6 +40,8 @@ fn main() {
         }
         risc0_build::embed_methods_with_options(opts);
     } else {
+        println!("cargo:rustc-env=BITAGILE_GUEST_BUILD_CANONICAL=0");
+        println!("cargo:rustc-env=BITAGILE_GUEST_DOCKER_TAG=none");
         risc0_build::embed_methods();
     }
 }

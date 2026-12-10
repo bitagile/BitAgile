@@ -46,11 +46,26 @@ cargo run --release -p host -- negative B
 cargo run --release -p host -- negative C
 ```
 
-## 4. Benchmark C (`P1b`: Seed-Lifting) & Reproducible Guest Builds
+## 4. Benchmark C (`P1b`: Seed-Lifting) & Cross-Platform Reproducible Guest Builds (`P1b-2`)
 
 - **Guests**: `methods/seed-lift` (pure software `sha2`, `hmac`, `pbkdf2`, `k256`) and `methods/seed-lift-accel` (patched RISC Zero `sha2` `sha2-v0.10.9-risczero.0`, `k256` `k256/v0.13.4-risczero.1`, and `crypto-bigint` `v0.5.5-risczero.0`).
 - **Variants**: `C1-seed` (64-byte seed -> BIP-32 `m/86'/0'/0'/0/0` -> BIP-341 TapTweak `Q`), `C2-mnemonic` (standard 2,048-iteration BIP-39 PBKDF2-HMAC-SHA512 + `C1-seed`), and non-standard scaling variants `C2-pbkdf-{1,64,512}`.
-- **Reproducible Guest ELFs**:
-  - Supports `RISC0_USE_DOCKER=1` (`DockerOptionsBuilder`, `r0.1.97.0`) when a Docker daemon is available.
-  - When Docker is unavailable (e.g., macOS sandbox or Google Colab container), all four guest `Cargo.toml` manifests enforce deterministic compilation via `[profile.release]` (`debug = false`, `strip = "symbols"`, `lto = "thin"`, `codegen-units = 1`), `[package.metadata.risc0] rustc-flags = ["-C", "strip=symbols", "-Z", "location-detail=none", "-Z", "remap-cwd-prefix=/src"]`, pinned `rzup install rust 1.97.0`, and committed `Cargo.lock` files.
-  - `host verify` prints both `expected_image_id` and `claimed_image_id` on any verification mismatch.
+- **Canonical Build (Docker — Required for Verifying Keys / Spec 03 §5 Rule 4)**:
+  - The **only** canonical build path is the containerized RISC Zero Docker build (`RISC0_USE_DOCKER=1`, `RISC0_BUILD_LOCKED=1`, `RISC0_DOCKER_CONTAINER_TAG=r0.1.97.0`), which compiles all four guests inside `risczero/risc0-guest-builder:r0.1.97.0` (`--platform=linux/amd64`) at `/src` using the committed guest `Cargo.lock` files.
+  - `research/stark-spike/results/raw/zkvm_image_ids.json` stores the canonical Docker-built image IDs (`"build_mode": "canonical-docker"`).
+  - Run `./research/stark-spike/zkvm/scripts/build_canonical_guests.sh` on any machine with Docker (aarch64 macOS or x86_64 Linux) to rebuild all four guests canonically, export `research/stark-spike/zkvm/guest-elfs/*.bin` + `SHA256SUMS.txt`, and print/update `zkvm_image_ids.json`.
+- **Non-Canonical Local Build (Iteration Only)**:
+  - Building without `RISC0_USE_DOCKER=1` compiles with the host's native `rzup` Rust toolchain. Although deterministic on a single host OS/arch, it produces **different** ELFs and image IDs on aarch64 macOS vs. x86_64 Linux and does **not** satisfy Spec 03 §5 rule 4.
+  - `host image-id` explicitly labels non-Docker builds as `"build_mode": "non-canonical"` and prints a warning to `stderr`. Non-canonical receipts are not portable across platforms.
+- **Cross-Platform CI & Manual aarch64 macOS Verification**:
+  - `.github/workflows/guest-repro.yml` builds all four guests with `RISC0_USE_DOCKER=1` on `ubuntu-latest` (x86_64 Linux), asserts `build_mode == "canonical-docker"`, fails if any of the four image IDs differ from `results/raw/zkvm_image_ids.json` or if exported ELFs differ from `guest-elfs/SHA256SUMS.txt`, and uploads the canonical ELFs as a CI artifact.
+  - Because GitHub-hosted macOS runners have limited Docker support, verify aarch64 macOS reproducibility manually on a Mac with Docker Desktop running:
+    ```bash
+    cd research/stark-spike/zkvm
+    RISC0_USE_DOCKER=1 RISC0_BUILD_LOCKED=1 cargo build --release --locked -p host
+    ./target/release/host image-id
+    diff -u ../results/raw/zkvm_image_ids.json <(./target/release/host image-id)
+    ```
+- **Colab CUDA Path (`BITAGILE_GUEST_ELF_DIR`)**:
+  - Google Colab containers cannot run Docker. `research/stark-spike/colab/stark_spike_cuda.ipynb` sets `BITAGILE_GUEST_ELF_DIR=research/stark-spike/zkvm/guest-elfs`, verifies every `.bin` file against `guest-elfs/SHA256SUMS.txt`, and checks `host image-id` against `results/raw/zkvm_image_ids.json` (failing fast on any mismatch) before proving. Receipts proved on Colab therefore verify identically on the reference Mac against the canonical Docker-built image IDs.
+- **Verification Diagnostics**: `host verify` prints both `expected_image_id` and `claimed_image_id` on any verification mismatch.

@@ -1,0 +1,95 @@
+name: Reproducible RISC Zero Guest Builds
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "research/stark-spike/zkvm/**"
+      - "research/stark-spike/results/raw/zkvm_image_ids.json"
+      - ".github/workflows/guest-repro.yml"
+  pull_request:
+    paths:
+      - "research/stark-spike/zkvm/**"
+      - "research/stark-spike/results/raw/zkvm_image_ids.json"
+      - ".github/workflows/guest-repro.yml"
+  workflow_dispatch:
+
+jobs:
+  docker-guest-repro:
+    name: Canonical Docker Guest Build (x86_64 Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain (1.95.0)
+        uses: dtolnay/rust-toolchain@1.95.0
+
+      - name: Install pinned rzup (0.6.0) and RISC Zero guest toolchain metadata (1.97.0)
+        run: |
+          export PATH="$HOME/.risc0/bin:$HOME/.cargo/bin:$PATH"
+          cargo install --locked rzup --version 0.6.0
+          rzup install rust 1.97.0
+          rzup install cpp 2024.1.5
+          rzup show
+
+      - name: Build host & canonical Docker guests (RISC0_USE_DOCKER=1)
+        working-directory: research/stark-spike/zkvm
+        env:
+          RISC0_USE_DOCKER: "1"
+          RISC0_BUILD_LOCKED: "1"
+          RISC0_DOCKER_CONTAINER_TAG: "r0.1.97.0"
+        run: |
+          export PATH="$HOME/.risc0/bin:$HOME/.cargo/bin:$PATH"
+          docker --version
+          cargo build --release --locked -p host
+
+      - name: Verify guest image IDs match results/raw/zkvm_image_ids.json
+        run: |
+          ./research/stark-spike/zkvm/target/release/host image-id > /tmp/image_ids_ci.json
+          cat /tmp/image_ids_ci.json
+          python3 - <<'PY'
+          import json, pathlib, sys
+
+          GUESTS = ("mldsa_verify", "mldsa_verify_accel", "seed_lift", "seed_lift_accel")
+          ci_ids = json.loads(pathlib.Path("/tmp/image_ids_ci.json").read_text(encoding="utf-8"))
+          ref_path = pathlib.Path("research/stark-spike/results/raw/zkvm_image_ids.json")
+          ref_ids = json.loads(ref_path.read_text(encoding="utf-8"))
+
+          if ci_ids.get("build_mode") != "canonical-docker":
+              sys.exit(f"ERROR: CI build_mode must be 'canonical-docker', got {ci_ids.get('build_mode')!r}")
+
+          ci_map = {k: ci_ids[k] for k in GUESTS}
+          ref_map = {k: ref_ids[k] for k in GUESTS}
+
+          if ci_map != ref_map:
+              print("ERROR: Canonical Docker guest image IDs do NOT match committed reference!", file=sys.stderr)
+              print("Committed (zkvm_image_ids.json):", json.dumps(ref_map, indent=2, sort_keys=True), file=sys.stderr)
+              print("Built on ubuntu-latest (Docker):", json.dumps(ci_map, indent=2, sort_keys=True), file=sys.stderr)
+              sys.exit(1)
+
+          print("PASS: All 4 canonical Docker guest image IDs match results/raw/zkvm_image_ids.json")
+          PY
+
+      - name: Export canonical guest ELFs and verify SHA-256 checksums
+        run: |
+          mkdir -p /tmp/canonical-guest-elfs
+          ./research/stark-spike/zkvm/target/release/host export-elfs /tmp/canonical-guest-elfs
+          (cd /tmp/canonical-guest-elfs && sha256sum mldsa_verify.bin mldsa_verify_accel.bin seed_lift.bin seed_lift_accel.bin > SHA256SUMS.txt)
+          cat /tmp/canonical-guest-elfs/SHA256SUMS.txt
+          if [ -f research/stark-spike/zkvm/guest-elfs/SHA256SUMS.txt ]; then
+            diff -u research/stark-spike/zkvm/guest-elfs/SHA256SUMS.txt /tmp/canonical-guest-elfs/SHA256SUMS.txt
+            echo "PASS: Exported canonical ELFs are byte-identical to research/stark-spike/zkvm/guest-elfs/"
+          fi
+
+      - name: Upload canonical guest ELFs artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: canonical-guest-elfs
+          path: |
+            /tmp/canonical-guest-elfs/*.bin
+            /tmp/canonical-guest-elfs/SHA256SUMS.txt
+            /tmp/image_ids_ci.json
+          retention-days: 90
