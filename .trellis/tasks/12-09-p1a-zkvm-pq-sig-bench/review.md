@@ -71,3 +71,18 @@ Conclusions for P1d:
 - GPU proving makes 16× ML-DSA-44 practical (~2.5 min on an L4). Proving time is no longer the blocker for option (a); size, verify latency, Poseidon2-only commitments, and the proven 41.57-bit bound are.
 
 Data fix in the same change: 8 A/B rows in `results.csv` had 22 fields because commit `3e8d10b` hand-edited `notes` with an unquoted comma (`ipc(r0vm-3.1.0,cpu-only;...)`). The Colab run rewrote the file with Python's `csv` module; the committed file now has 21 fields on every row. The original P1a review's field check was wrong (it tested values, not extra keys) and missed this.
+
+### Mac verification attempt (2026-12-10): image ID mismatch
+
+Verifying `zkvm_cuda_B_succinct_accel.receipt` on the reference Mac (RISC Zero toolchain installed via `rzup`: cargo-risczero 3.1.0, r0vm 3.1.0, rust 1.97.0) failed with `claim digest does not match the expected digest`. The receipt is not invalid. The Mac's locally built guest has a different image ID from the Colab build: `methods/build.rs` calls `risc0_build::embed_methods()` without Docker, so the guest ELF depends on the build machine (absolute source paths, toolchain). Neither run recorded its image ID.
+
+Consequences and required fixes (for P1b, which reuses this harness):
+1. **Build guests reproducibly.** Set `RISC0_USE_DOCKER=1` (or `embed_methods_with_options` with `DockerOptions`) on every machine, Colab included, so the image ID is identical everywhere.
+2. **Record the image ID** (hex) in every prove and verify JSON and in `notes`, and have `host verify` print the expected ID on mismatch.
+3. **Finding for P1d / Spec 03:** a verifying key that changes with the build machine is unusable in consensus. Any `0xc6` design must specify a reproducible build for the program/AIR behind `air_vk_hash`, with the hash checkable by third parties.
+
+Until then, the Mac verify time for Benchmark B is **not measured**. Expected ≈ P1a's 10 ms (same 222,668 B succinct seal, same recursion circuit), but that is a derived figure.
+
+### Local Mac proving attempt (2026-12-10): failed
+
+Proving B (succinct, accel) on the reference Mac through the default `r0vm` IPC prover aborted after 2,608 s wall / 18,576 s user CPU (~7 cores busy, 10.4 GB peak RSS) with `prove_with_opts failed: rx len failed` (the `r0vm` side closed the connection). The CPU/wall ratio suggests Metal was not used. No crash report was found. Owner decision: don't prove on this Mac or on the shared Hetzner/Verda servers; fill in the Mac verify time after P1b's reproducible-build fix and the next Colab run.

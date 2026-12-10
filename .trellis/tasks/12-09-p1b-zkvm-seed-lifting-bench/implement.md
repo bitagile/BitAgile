@@ -31,6 +31,17 @@ RISC Zero 3.x has a `cuda` cargo feature (implies `prove`; requires the CUDA too
 - **Caveat to carry into P1d.** A data-center GPU is not a consumer laptop. Colab times show whether Seed-Lifting proving is *feasible at all*; they don't answer the PRD's "≤ 10 min on a consumer laptop" question. Seed-ownership proofs must be generated where the seed lives (the holder's own machine), never by a service.
 - The handoff must include an estimated proving time per variant on CPU, derived from cycle counts and P1a's measured seconds per segment, labeled **estimated**.
 
+### Reproducible guest builds (added 2026-12-10, required)
+
+A Colab CUDA receipt failed to verify on the reference Mac because the guest image ID differed between machines (`methods/build.rs` builds without Docker, so the ELF embeds machine-specific paths). Fix this before any new proving run:
+
+- Build every guest reproducibly with Docker on every machine (Mac, Colab, sandbox): `RISC0_USE_DOCKER=1`, or `risc0_build::embed_methods_with_options` with `DockerOptions`. The Colab notebook must install Docker or otherwise use the same reproducible build; if Docker is unavailable on Colab, document the alternative and prove that the image IDs match.
+- Add `host image-id` that prints the hex image ID of each guest (`mldsa_verify`, `mldsa_verify` accel, `seed_lift`, `seed_lift` accel).
+- Record `image_id` (hex) in every prove and verify JSON and in the CSV `notes` column.
+- On a verify mismatch, `host verify` prints both the receipt's claimed image ID and the locally expected one.
+- Acceptance: the image IDs printed on the Mac and in Colab are identical, and a receipt proved in Colab verifies on the Mac. Include both outputs in the handoff.
+- After this lands, the owner re-runs the Colab notebook. Benchmark B's succinct receipt is then verified on the Mac to fill in the missing Mac verify time (P1a review addendum). The earlier attempt to prove B locally on the Mac through `r0vm` IPC failed after ~43 min (`rx len failed`, Metal apparently not used); don't rely on local Mac proving.
+
 2. **Native reference first**
    - In the host, implement the full relation natively with standard crates (`bip39`, `bitcoin` or `bip32` + `k256`/`secp256k1`).
    - Add a test asserting the BIP-86 vector for `m/86'/0'/0'/0/0` from the "abandon … about" mnemonic.
