@@ -82,3 +82,7 @@ Consequences and required fixes (for P1b, which reuses this harness):
 3. **Finding for P1d / Spec 03:** a verifying key that changes with the build machine is unusable in consensus. Any `0xc6` design must specify a reproducible build for the program/AIR behind `air_vk_hash`, with the hash checkable by third parties.
 
 Until then, the Mac verify time for Benchmark B is **not measured**. Expected ≈ P1a's 10 ms (same 222,668 B succinct seal, same recursion circuit), but that is a derived figure.
+
+### Local Mac proving attempt (2026-12-10): failed
+
+Proving B (succinct, accel) on the reference Mac through the default `r0vm` IPC prover aborted after 2,608 s wall / 18,576 s user CPU (~7 cores busy, 10.4 GB peak RSS) with `prove_with_opts failed: rx len failed` (the `r0vm` side closed the connection). The CPU/wall ratio suggests Metal was not used. No crash report was found. Owner decision: don't prove on this Mac or on the shared Hetzner/Verda servers; fill in the Mac verify time after P1b's reproducible-build fix and the next Colab run.
