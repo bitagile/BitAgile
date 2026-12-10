@@ -24,6 +24,17 @@ if ! command -v docker >/dev/null 2>&1; then
 fi
 docker info >/dev/null
 
+# risc0-build 3.0.7 queries host rzup for the default Rust toolchain version even when
+# RISC0_USE_DOCKER=1 (see risc0-build/src/lib.rs:get_rust_toolchain_version).
+if ! command -v rzup >/dev/null 2>&1; then
+  echo "Installing pinned rzup 0.6.0..."
+  cargo install --locked rzup --version 0.6.0
+fi
+if ! rzup show 2>/dev/null | grep -q "rust.*1\.97\.0"; then
+  echo "Installing pinned RISC Zero Rust toolchain metadata (1.97.0)..."
+  rzup install rust 1.97.0
+fi
+
 echo "Building canonical Docker guests (tag=$RISC0_DOCKER_CONTAINER_TAG)..."
 (cd "$ZKVM_DIR" && cargo build --release --locked -p host)
 
