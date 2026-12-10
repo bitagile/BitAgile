@@ -1,6 +1,6 @@
 # Spec 03: Proof-Virtualized Cryptography and Cross-Input Signature Aggregation (`STARK Crypto-VM`)
 
-- **Status**: Draft v0.2.0
+- **Status**: Draft v0.2.1 (2026-12-10: added §5 rule 4, reproducible verifying keys)
 - **Updated**: 2026-12-09
 - **Depends on**: `Spec 00`, `Spec 01`, `Spec 02`
 - **Reference stack**: Plonky3 / Circle STARKs (Mersenne-31 / KoalaBear fields + SHA-256 / Blake3 FRI)
@@ -74,7 +74,8 @@ A third-party team that wants to add a new signature algorithm `NewSig` to BitAg
 2. **Compute the circuit fingerprint**: how `air_vk_hash` is derived depends on the §2.3 decision.
    - Under option (b): run the circuit compiler to export the fixed preprocessed commitment Merkle root `preprocessed_commit`, and compute `air_vk_hash = TaggedHash("BitAgile/AIR-VK-v1", log_blowup || trace_width || preprocessed_commit)`.
    - Under option (a): `air_vk_hash` is the zkVM program/image hash, possibly wrapped in a BitAgile tagged hash. The exact encoding is defined in the Phase 1 ADR.
-3. **Publish a wallet plugin package**: publish `(air_vk_hash, prover_wasm_or_native_bin)` to an open registry. Once a user enables the plugin, the wallet writes that `air_vk_hash` into the `0xc6` leaf of newly generated change outputs.
+   - Under either option, `air_vk_hash` MUST be reproducible by third parties (§5 rule 4).
+3. **Publish a wallet plugin package**: publish `(air_vk_hash, prover_wasm_or_native_bin)` together with the build manifest required by §5 rule 4 (source commit, pinned build environment, build command) to an open registry. Once a user enables the plugin, the wallet writes that `air_vk_hash` into the `0xc6` leaf of newly generated change outputs.
 
 ## 4. Cross-input signature aggregation (CISA-PQ) and block throughput model
 
@@ -98,3 +99,12 @@ The public-input commitment tree of `BA-STARK-v1` uses a composable Merkle fores
 1. **No floating point**: the `OP_STARK_VERIFY` kernel MUST use only explicit-width unsigned integer arithmetic (`uint32_t` / `uint64_t`). Any `float` / `double` instruction or operation that depends on platform rounding mode is forbidden, to prevent consensus splits between x86_64 and ARM64 nodes from floating-point differences.
 2. **Strictly bounded memory**: peak working memory of a single verifier call MUST be statically bounded at `4 MB` (target; adequacy `[UNMEASURED — Phase 1]`), for example through a preallocated, reused stack/arena buffer. Calling untrusted `malloc` / `Vec::with_capacity` with a length taken from an unvalidated `proof_bytes` header is forbidden.
 3. **Non-malleability**: the proof byte stream MUST use canonical encoding. Field elements are checked to be `< p` (non-canonical congruent representations are rejected) and trailing extra bytes, including zero bytes, are an error. This prevents third parties from altering witness bytes and thereby the `wtxid`.
+4. **Reproducible verifying keys**: every `air_vk_hash`, and every artifact it commits to (a zkVM guest image under §2.3 option (a), or the preprocessed circuit commitment under option (b)), MUST be reproducible bit for bit by any third party from published inputs:
+   - the source at a pinned commit;
+   - a pinned, content-addressed build environment (for example a container image referenced by digest), with pinned toolchain and dependency lockfiles;
+   - a single documented build command;
+   - no dependence on the build machine's paths, hostname, time, locale, CPU features, or GPU.
+
+   Independent builds on at least two different platforms (for example x86_64 Linux and aarch64 macOS) MUST produce the same `air_vk_hash` before a plugin is listed in the registry. Wallets SHOULD refuse to write an `air_vk_hash` into a `0xc6` leaf unless its build manifest is published and the hash was reproduced. The same rule applies to the verifier kernel itself and to the `bitagile-ffi` static library used by consensus nodes.
+
+   *Rationale (Phase 1 finding, 2026-12-10):* a RISC Zero guest built without a containerized build produced different image IDs on Colab and on the reference Mac, because the ELF embedded machine-specific paths. A receipt proved on one machine therefore failed to verify on the other. A verifying key that depends on the build machine would let two honest parties disagree about which program a leaf commits to, and nobody could audit what the key actually verifies. See `.trellis/tasks/12-09-p1a-zkvm-pq-sig-bench/review.md`.

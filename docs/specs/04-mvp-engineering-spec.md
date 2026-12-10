@@ -97,12 +97,13 @@ pub enum AgileError {
 ```
 
 ### 3.2 C-FFI consensus safety contract (`bitagile-ffi`)
-Every interface exposed to the C++ consensus validator MUST follow these five rules:
+Every interface exposed to the C++ consensus validator MUST follow these six rules:
 1. **`catch_unwind` everywhere**: the body of every `#[no_mangle] pub extern "C"` function MUST be wrapped in `std::panic::catch_unwind`. Any panic is caught and returns error code `-1`. **Unwinding across the FFI boundary (undefined behavior) is forbidden.**
 2. **No untrusted preallocation**: for incoming raw pointers `(ptr, len)`, check non-null and the protocol hard limit (e.g. `len <= 65536`) before building a read-only slice `&[u8]`.
 3. **Constant-time comparison**: public-key commitment and Merkle-root comparisons use `subtle::ConstantTimeEq`.
 4. **Platform-independent integer-only verification**: CI builds and runs the test vectors on both `x86_64` and `aarch64`. Verification results and consumed `VCU` counts MUST be identical across both.
 5. **Orthogonality check at construction**: `P2mrTreeBuilder::build()` checks the number of distinct `HardnessAssumption` values across all leaves. If fewer than 2 distinct orthogonal assumptions remain after deduplication, it returns `Err(AgileError::InsufficientOrthogonality)`. The only bypass is `build_unchecked`, which is restricted to unit tests. `HardnessAssumption::StarkVirtualized` is **not** counted as a distinct assumption. Per Spec 00 I2, a `0xc6` leaf contributes the hardness assumption of the signature scheme its AIR verifies. The AIR plugin declares that assumption, and the builder counts it instead. Whether to keep or remove the `StarkVirtualized` variant is deferred to the Phase 1 verifier-architecture ADR. Sprint 1 builds no `0xc6` leaves.
+6. **Reproducible builds**: `libbitagile_verify.a`, every zkVM guest, and every AIR/circuit artifact MUST build bit for bit identically from a pinned commit, committed lockfiles, and a pinned container image, as Spec 03 §5 rule 4 requires. CI builds them on two platforms (`x86_64` Linux and `aarch64` macOS) and fails if the artifact hashes or the resulting `air_vk_hash` / image IDs differ. Every benchmark, test vector, and receipt records the image ID or `air_vk_hash` it was produced against.
 
 ## 4. Sprint plan and acceptance gates
 
