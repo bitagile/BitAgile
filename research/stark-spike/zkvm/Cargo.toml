@@ -8,3 +8,10 @@ opt-level = 3
 [profile.release]
 lto = "thin"
 codegen-units = 1
+
+# Patch rzup 0.5.2 so `rsa` is only compiled when `install` or `publish` features
+# are enabled (matching upstream risc0/risc0#3841). risc0-zkvm / risc0-build /
+# risc0-groth16 all depend on rzup with `default-features = false`, so this removes
+# the vulnerable `rsa < 0.10.0` (RUSTSEC-2023-0071 / Marvin Attack) from Cargo.lock.
+[patch.crates-io]
+rzup = { path = "vendor/rzup" }
