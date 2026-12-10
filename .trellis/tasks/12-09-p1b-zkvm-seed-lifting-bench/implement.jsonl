@@ -3,3 +3,6 @@
 {"file": "docs/specs/02-lifecycle-circuit-breaker.md", "reason": "VCU budget (800 VCU = 4 ms per proof) and Seed-Lifting relation + prior-art numbers"}
 {"file": ".trellis/tasks/12-09-p0-english-specs-corrections/research/external-facts.md", "reason": "Sourced prior-art numbers (RISC Zero seed-knowledge PoC) and FIPS status"}
 {"file": ".trellis/tasks/12-09-p1a-zkvm-pq-sig-bench/handoff.md", "reason": "Harness built by P1a that this task extends"}
+{"file": ".trellis/tasks/12-09-p1a-zkvm-pq-sig-bench/review.md", "reason": "P1a review incl. Colab CUDA results, image-ID mismatch, and failed Mac proving"}
+{"file": "docs/specs/03-stark-crypto-vm.md", "reason": "§5 rule 4: reproducible verifying keys / guest builds"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Reproducible builds, committed lockfiles, recorded image IDs"}
