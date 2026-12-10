@@ -29,7 +29,7 @@ To keep consensus code small, formally verifiable, and stable over a decade, `OP
 - **Base field**: the 31-bit prime field KoalaBear ($p = 2^{31} - 2^{24} + 1$, 2-adic, efficient radix-2 NTT) or Mersenne-31 ($p = 2^{31} - 1$, Circle FFT), with extension degree $d = 4$ (an extension field of size $\approx 2^{124}$ for challenges). Whether this extension degree is sufficient for the security target below is checked in Phase 1.
 - **Hash and random oracle**: Bitcoin-native `SHA-256` (tagged, domain-separated Fiat-Shamir transcript), or `Blake3-256` with audited hardware acceleration. Algebraic hashes (e.g. Poseidon/Rescue), which lack a decade of cryptanalysis, are **not** used for on-chain Merkle commitments, so the kernel's security reduces entirely to conventional symmetric hash functions.
 - **Security target**: classical security $\ge 128$ bits; post-quantum (Grover model) security $\ge 100$ bits, using a grinding factor of $16$ bits and a number of FRI queries $Q$ chosen so that total forgery probability is $\le 2^{-128}$.
-- **Hard proof-size cap**: a single `OP_STARK_VERIFY` proof is limited to `MAX_STARK_PROOF_BYTES = 65,536` (64 KB). Larger proofs make the script invalid, which prevents memory-allocation overflow attacks. Whether 64 KB is enough for the target workloads (aggregated signatures, Seed-Lifting) is `[UNMEASURED — Phase 1]` (see §2.4).
+- **Hard proof-size cap**: a single `OP_STARK_VERIFY` proof is limited to `MAX_STARK_PROOF_BYTES = 65,536` (64 KB). Larger proofs make the script invalid, which prevents memory-allocation overflow attacks. Whether 64 KB is enough for the target workloads (aggregated signatures, Seed-Lifting) is `[UNMEASURED — Phase 1]` `[MEASURED Phase 1: not enough with measured stacks: RISC Zero 223,300–224,260 B (3.4×), Plonky3 wide-trace proxy 622,706–1,241,076 B; see research/stark-spike/README.md]` (see §2.4).
 
 ### 2.2 Opcode stack semantics
 
@@ -55,7 +55,7 @@ A verifier fixed in consensus can check proofs for arbitrary AIRs only if the ci
 | Criterion | (a) zkVM verifier | (b) Universal fixed-shape AIR |
 | :--- | :--- | :--- |
 | Verifier code size and auditability | The kernel verifies a fixed zkVM AIR; consensus implicitly depends on the zkVM ISA semantics and its constraint system, which are large to audit | A single small, generic constraint system; the smallest consensus surface, but the universal shape must be designed and audited carefully |
-| Proof size | Typically larger (VM execution overhead, often needs recursion to fit the 64 KB cap) `[UNMEASURED — Phase 1]` | Typically smaller for algorithms that fit the shape `[UNMEASURED — Phase 1]` |
+| Proof size | Typically larger (VM execution overhead, often needs recursion to fit the 64 KB cap) `[UNMEASURED — Phase 1]` `[MEASURED Phase 1: 223,300–224,260 B, A/B/C succinct rows]` | Typically smaller for algorithms that fit the shape `[UNMEASURED — Phase 1]` `[MEASURED Phase 1: proxy only: 622,706–1,241,076 B at 2,633 columns (P3/*); W ≤ 64 not measured]` |
 | Expressiveness | Any algorithm the VM can run | Only algorithms that compile into `W <= 64`, degree `<= 3`; others need a new shape (a new soft fork) |
 | Determinism | Depends on a pinned zkVM version; any VM semantic change is a consensus change | Fully specified by the shape and the profile |
 | New trust placed in consensus | Trust in the zkVM design and its toolchain for every guest program | Trust in the universal-shape compiler for each plugin (off-chain; a wrong compile harms only users of that plugin) |
@@ -64,7 +64,7 @@ The decision and its rationale will be recorded in ADR `docs/adr/0001-stark-veri
 
 ### 2.4 Seed-Lifting proofs and the proof-size cap
 
-The seed-preimage rescue relation (Spec 02 §3) requires in-circuit `HMAC-SHA512` derivation and `secp256k1` scalar multiplication. Reported prior art (April 2026 bitcoin-dev zk-STARK BIP-86 recovery PoC, risc0) produces a ~1.7 MB proof that verifies in ~1.8 s. That is about 26 times `MAX_STARK_PROOF_BYTES = 65,536`, and the verification time exceeds the per-block VCU budget (Spec 02 §4). Fitting rescue proofs under the cap requires measured optimization or recursion into the `BA-STARK-v1` profile. This is evaluated in Phase 1 (benchmark C). `[UNMEASURED — Phase 1]`
+The seed-preimage rescue relation (Spec 02 §3) requires in-circuit `HMAC-SHA512` derivation and `secp256k1` scalar multiplication. Reported prior art (April 2026 bitcoin-dev zk-STARK BIP-86 recovery PoC, risc0) produces a ~1.7 MB proof that verifies in ~1.8 s. That is about 26 times `MAX_STARK_PROOF_BYTES = 65,536`, and the verification time exceeds the per-block VCU budget (Spec 02 §4). Fitting rescue proofs under the cap requires measured optimization or recursion into the `BA-STARK-v1` profile. This is evaluated in Phase 1 (benchmark C). `[UNMEASURED — Phase 1]` `[MEASURED Phase 1: C1-seed succinct 223,402 B (3.41× cap), 5.05 s prove on L4, 12.36 ms verify on M4 Pro (C/C1-seed_succinct_accel_cuda; P1b review addendum)]`
 
 ## 3. Algorithm-as-AIR plugin process
 
@@ -86,7 +86,7 @@ The sharpest economic problem of post-quantum migration is witness size: a singl
 Consider a transaction that spends $N$ UTXOs belonging to one user or to CoinJoin participants (e.g. exchange consolidation or a large payment, $N \in [4, 64]$):
 
 - **Non-aggregated (native `0xc2` ML-DSA-44)**: witness size grows linearly, $W_{\text{raw}}(N) \approx N \times (1,312 + 2,420 + 65) = 3,797 \cdot N$ bytes (public key and signature sizes from FIPS 204, plus a 65-byte depth-2 control block). At $N = 32$ this is **121.5 KB**.
-- **`0xc6` STARK aggregation**: an off-chain recursive or batch prover combines 32 signature verifications into one fixed-size STARK proof of about `28 KB ~ 38 KB` `[UNMEASURED — Phase 1]`. That amortizes to **about 950 ~ 1,200 bytes** of witness per input `[UNMEASURED — Phase 1]`, a saving of **68% or more** in block weight compared with native ML-DSA `[UNMEASURED — Phase 1]`. The marginal cost per input would fall as $N$ grows, subject to the 64 KB proof cap.
+- **`0xc6` STARK aggregation**: an off-chain recursive or batch prover combines 32 signature verifications into one fixed-size STARK proof of about `28 KB ~ 38 KB` `[UNMEASURED — Phase 1]` `[MEASURED Phase 1: 16 sigs → 224,260 B single receipt (B/mldsa44_16x_succinct_accel_cuda)]`. That amortizes to **about 950 ~ 1,200 bytes** of witness per input `[UNMEASURED — Phase 1]` `[MEASURED Phase 1: 14,016 B/input at N = 16]`, a saving of **68% or more** in block weight compared with native ML-DSA `[UNMEASURED — Phase 1]` `[MEASURED Phase 1: refuted: +275.6% vs native at N = 16]`. The marginal cost per input would fall as $N$ grows, subject to the 64 KB proof cap.
 
 ### 4.2 Reserved interface for block-level relay aggregation
 
@@ -97,7 +97,7 @@ The public-input commitment tree of `BA-STARK-v1` uses a composable Merkle fores
 ## 5. Implementation safety rules (verifier determinism)
 
 1. **No floating point**: the `OP_STARK_VERIFY` kernel MUST use only explicit-width unsigned integer arithmetic (`uint32_t` / `uint64_t`). Any `float` / `double` instruction or operation that depends on platform rounding mode is forbidden, to prevent consensus splits between x86_64 and ARM64 nodes from floating-point differences.
-2. **Strictly bounded memory**: peak working memory of a single verifier call MUST be statically bounded at `4 MB` (target; adequacy `[UNMEASURED — Phase 1]`), for example through a preallocated, reused stack/arena buffer. Calling untrusted `malloc` / `Vec::with_capacity` with a length taken from an unvalidated `proof_bytes` header is forbidden.
+2. **Strictly bounded memory**: peak working memory of a single verifier call MUST be statically bounded at `4 MB` (target; adequacy `[UNMEASURED — Phase 1]` `[MEASURED Phase 1: RISC Zero succinct verifier 2.16–2.33 MiB net on M4 Pro (A/C succinct rows); Plonky3 proxy 12.3–14.2 MiB]`), for example through a preallocated, reused stack/arena buffer. Calling untrusted `malloc` / `Vec::with_capacity` with a length taken from an unvalidated `proof_bytes` header is forbidden.
 3. **Non-malleability**: the proof byte stream MUST use canonical encoding. Field elements are checked to be `< p` (non-canonical congruent representations are rejected) and trailing extra bytes, including zero bytes, are an error. This prevents third parties from altering witness bytes and thereby the `wtxid`.
 4. **Reproducible verifying keys**: every `air_vk_hash`, and every artifact it commits to (a zkVM guest image under §2.3 option (a), or the preprocessed circuit commitment under option (b)), MUST be reproducible bit for bit by any third party from published inputs:
    - the source at a pinned commit;
