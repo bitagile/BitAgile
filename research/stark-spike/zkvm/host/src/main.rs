@@ -156,27 +156,43 @@ fn decode_packed_journal(raw: &[u8]) -> Result<GuestJournal, String> {
     })
 }
 
+/// Guest selection with optional prebuilt-ELF override.
+/// If `BITAGILE_GUEST_ELF_DIR` is set, load `<dir>/<name>.bin` and compute its image ID,
+/// so receipts proved on another platform verify against the same program
+/// (workaround for non-reproducible cross-platform guest builds; see P1b review).
+fn guest(name: &str, embedded_elf: &'static [u8], embedded_id: [u32; 8]) -> (&'static [u8], [u32; 8]) {
+    match std::env::var("BITAGILE_GUEST_ELF_DIR") {
+        Ok(dir) if !dir.is_empty() => {
+            let path = std::path::Path::new(&dir).join(format!("{name}.bin"));
+            let bytes = std::fs::read(&path)
+                .unwrap_or_else(|e| panic!("BITAGILE_GUEST_ELF_DIR: cannot read {}: {e}", path.display()));
+            let digest = risc0_zkvm::compute_image_id(&bytes)
+                .unwrap_or_else(|e| panic!("compute_image_id({}): {e}", path.display()));
+            let mut id = [0u32; 8];
+            id.copy_from_slice(digest.as_words());
+            (Box::leak(bytes.into_boxed_slice()), id)
+        }
+        _ => (embedded_elf, embedded_id),
+    }
+}
+
 fn select_mldsa_guest(accel: bool) -> (&'static [u8], [u32; 8], &'static str) {
     if accel {
-        (
-            MLDSA_VERIFY_ACCEL_ELF,
-            MLDSA_VERIFY_ACCEL_ID,
-            "keccak+sha2-precompile",
-        )
+        let (e, i) = guest("mldsa_verify_accel", MLDSA_VERIFY_ACCEL_ELF, MLDSA_VERIFY_ACCEL_ID);
+        (e, i, "keccak+sha2-precompile")
     } else {
-        (MLDSA_VERIFY_ELF, MLDSA_VERIFY_ID, "none")
+        let (e, i) = guest("mldsa_verify", MLDSA_VERIFY_ELF, MLDSA_VERIFY_ID);
+        (e, i, "none")
     }
 }
 
 fn select_seed_lift_guest(accel: bool) -> (&'static [u8], [u32; 8], &'static str) {
     if accel {
-        (
-            SEED_LIFT_ACCEL_ELF,
-            SEED_LIFT_ACCEL_ID,
-            "sha2+k256-precompile",
-        )
+        let (e, i) = guest("seed_lift_accel", SEED_LIFT_ACCEL_ELF, SEED_LIFT_ACCEL_ID);
+        (e, i, "sha2+k256-precompile")
     } else {
-        (SEED_LIFT_ELF, SEED_LIFT_ID, "none")
+        let (e, i) = guest("seed_lift", SEED_LIFT_ELF, SEED_LIFT_ID);
+        (e, i, "none")
     }
 }
 
@@ -191,8 +207,10 @@ struct Cli {
 enum Command {
     /// Minimal no-op command to measure baseline binary RSS under /usr/bin/time -l
     Noop,
-    /// Print the hex image ID of each embedded guest binary
+    /// Print the hex image ID of each guest binary (honors BITAGILE_GUEST_ELF_DIR)
     ImageId,
+    /// Write the embedded guest ELFs to <dir>/<name>.bin for use with BITAGILE_GUEST_ELF_DIR
+    ExportElfs { dir: PathBuf },
     /// Run guest in executor only (no proving) and report cycle counts
     Execute {
         bench: BenchId,
@@ -307,12 +325,24 @@ fn main() {
     let cli = Cli::parse();
     match cli.cmd {
         Command::Noop => {}
+        Command::ExportElfs { dir } => {
+            std::fs::create_dir_all(&dir).expect("create export dir");
+            for (name, elf) in [
+                ("mldsa_verify", MLDSA_VERIFY_ELF),
+                ("mldsa_verify_accel", MLDSA_VERIFY_ACCEL_ELF),
+                ("seed_lift", SEED_LIFT_ELF),
+                ("seed_lift_accel", SEED_LIFT_ACCEL_ELF),
+            ] {
+                std::fs::write(dir.join(format!("{name}.bin")), elf).expect("write elf");
+            }
+            println!("exported 4 guest ELFs to {}", dir.display());
+        }
         Command::ImageId => {
             let out = serde_json::json!({
-                "mldsa_verify": image_id_hex(MLDSA_VERIFY_ID),
-                "mldsa_verify_accel": image_id_hex(MLDSA_VERIFY_ACCEL_ID),
-                "seed_lift": image_id_hex(SEED_LIFT_ID),
-                "seed_lift_accel": image_id_hex(SEED_LIFT_ACCEL_ID),
+                "mldsa_verify": image_id_hex(select_mldsa_guest(false).1),
+                "mldsa_verify_accel": image_id_hex(select_mldsa_guest(true).1),
+                "seed_lift": image_id_hex(select_seed_lift_guest(false).1),
+                "seed_lift_accel": image_id_hex(select_seed_lift_guest(true).1),
             });
             println!("{}", serde_json::to_string_pretty(&out).unwrap());
         }

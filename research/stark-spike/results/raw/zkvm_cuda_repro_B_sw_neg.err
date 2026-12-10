@@ -1,0 +1,1 @@
+NEGATIVE_TEST_REJECTED bench=B n=16 accel=none proved=false all_valid=false (tampered sig_0 detected)
