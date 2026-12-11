@@ -18,7 +18,7 @@ crates/agile-p2mr-wallet/src/
    - `leaf_entropy_32 = ser256(k)` at the `address_index'` node, per Spec 01 §3.1 v0.2.0. The PQ seeds come out of SHAKE256 (s1a), so the mod-n reduction doesn't bias them in any way that matters.
    - Use the `bitcoin` crate's `bip32` module, or `k256` scalar arithmetic. Don't hand-roll the modular addition.
 2. **Script Leaf & Compact Control Block Codec (`p2mr_tree.rs`)**:
-   - Opcode constants: `OP_2 = 0x52`, `OP_CHECKSIG = 0xac`, `OP_CHECKAGILESIG = 0xba`, `OP_STARK_VERIFY = 0xbb`.
+   - Opcode constants: `OP_2 = 0x52`, `OP_CHECKSIG = 0xac`, `OP_CHECKAGILESIG = 0xba`. (`OP_STARK_VERIFY` is not defined in v1, ADR 0001.)
    - BIP-360 leaf hash: `tagged_hash(b"TapLeaf", &[leaf_version] || compact_size(script.len()) || script)`, where `leaf_version = c[0] & 0xfe`.
    - `TapBranch` hash: `let (left, right) = if a <= b { (a, b) } else { (b, a) }; tagged_hash(b"TapBranch", left || right)`.
    - Compact Control Block verification checks `(cb.len() >= 1) && ((cb.len() - 1) % 32 == 0) && ((cb.len() - 1) / 32 >= 1) && ((cb.len() - 1) / 32 <= 128) && ((cb[0] & 1) == 1)` (BIP-360 parity bit MUST be 1, and BitAgile requires m ≥ 1) before reconstructing the root and comparing with `bool::from(computed_root.ct_eq(expected_merkle_root))`.

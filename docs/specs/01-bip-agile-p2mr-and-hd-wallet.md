@@ -1,7 +1,7 @@
 # Spec 01: BIP-AgileHD Orthogonal Key Derivation and the BitAgile P2MR Profile
 
-- **Status**: Draft v0.2.0
-- **Updated**: 2026-12-09
+- **Status**: Draft v0.3.0
+- **Updated**: 2026-12-11 (v0.3.0: `0xc6` reserved and not assigned, three-leaf default tree only, `suite_family' = 3'` reserved, per [ADR 0001](../adr/0001-stark-verifier-architecture.md))
 - **Depends on**: `Spec 00`
 - **Related standards**: BIP-32, BIP-39, BIP-340, BIP-341, BIP-342, BIP-350 (Bech32m), BIP-360 (`P2MR`, Draft), FIPS 204, FIPS 205, FIPS 206 (draft)
 
@@ -9,12 +9,14 @@
 
 BitAgile is a **profile on top of BIP-360**. It uses BIP-360's output format, leaf hashing, branch hashing, and control-block format without modification. It adds only two things:
 
-1. Meaning for new leaf versions (`0xc2`, `0xc4`, `0xc6`; §2). BIP-360 already treats these as succeeding unconditionally until a soft fork gives them meaning.
-2. The semantics of `OP_CHECKAGILESIG` and `OP_STARK_VERIFY` inside those leaf versions.
+1. Meaning for new leaf versions (`0xc2`, `0xc4`; §2). BIP-360 already treats these as succeeding unconditionally until a soft fork gives them meaning.
+2. The semantics of `OP_CHECKAGILESIG` inside those leaf versions.
+
+Leaf version `0xc6` is **not** assigned by BitAgile v1. It stays reserved for a possible future proof-verifier leaf (Spec 03, research; [ADR 0001](../adr/0001-stark-verifier-architecture.md)). Wallets MUST NOT create `0xc6` leaves.
 
 Leaf version `0xc0` keeps its BIP-342 tapscript semantics unchanged.
 
-> **Pre-activation warning.** Until the BitAgile activation soft fork (Spec 00 §2.1), BIP-360 nodes treat leaves with version `0xc2`, `0xc4`, or `0xc6` as unconditionally spendable. Such a leaf is then protected only by its script staying secret. Wallets MUST NOT create mainnet outputs that contain BitAgile leaf versions before activation. Use regtest or signet only.
+> **Pre-activation warning.** Until the BitAgile activation soft fork (Spec 00 §2.1), BIP-360 nodes treat leaves with version `0xc2` or `0xc4` as unconditionally spendable. Such a leaf is then protected only by its script staying secret. Wallets MUST NOT create mainnet outputs that contain BitAgile leaf versions before activation. Use regtest or signet only.
 
 ### 1.1 ScriptPubKey and Address Encoding
 
@@ -22,7 +24,7 @@ As in BIP-360, a Witness v2 output has no key-path spend (unlike Taproot `P2TR`)
 
 - **ScriptPubKey**: `OP_2 OP_PUSHBYTES_32 <32-byte Merkle root M>`, 34 bytes in total: `0x52 0x20 <M>`.
 - **Address encoding**: BIP-350 `Bech32m`. The mainnet prefix is `bc1z...`; testnet/signet use `tb1z...` and regtest uses `bcrt1z...`.
-- **Exposure properties**: Until the output is spent, the chain holds only a tagged SHA-256 hash and no algebraic public key. This protects against long-exposure quantum attacks on unspent outputs. It does **not** protect against short-exposure (mempool) attacks on the leaf being spent. Those require the spent leaf to use a post-quantum suite (`0xc2`, `0xc4`, or `0xc6`).
+- **Exposure properties**: Until the output is spent, the chain holds only a tagged SHA-256 hash and no algebraic public key. This protects against long-exposure quantum attacks on unspent outputs. It does **not** protect against short-exposure (mempool) attacks on the leaf being spent. Those require the spent leaf to use a post-quantum suite (`0xc2` or `0xc4`).
 
 ### 1.2 Control Block and Merkle Path
 
@@ -53,7 +55,7 @@ BitAgile uses the even `leaf_version` value as the first-level dispatch table fo
 | `0xc0` | `SUITE_CLASSICAL` | `secp256k1` ECDLP | BIP-342 `OP_CHECKSIG` (BIP-340 Schnorr) | `32 B + 64 B = 96 B` |
 | `0xc2` | `SUITE_LATTICE` | Structured lattice (NTRU / MLWE) | `0x01`: FN-DSA-512<br>`0x02`: FN-DSA-1024<br>`0x03`: ML-DSA-44<br>`0x04`: ML-DSA-65 | `897 B + 666 B = 1,563 B` (FN-DSA-512, FIPS 206 draft)<br>`1,312 B + 2,420 B = 3,732 B` (ML-DSA-44, FIPS 204) |
 | `0xc4` | `SUITE_HASH_NATIVE` | Symmetric hash only (SHA-256) | `0x10`: SHRINCS (stateful with stateless fallback)<br>`0x11`: SHRIMPS (multi-device stateful)<br>`0x12`: SLH-DSA-SHA2-128s | `48 B + 548 B = 596 B` (SHRINCS stateful)[^shrincs]<br>`48 B + 2,564 B = 2,612 B` (SHRIMPS)[^shrimps]<br>`32 B + 7,856 B = 7,888 B` (SLH-DSA-SHA2-128s, FIPS 205) |
-| `0xc6` | `SUITE_STARK_VM` | Hash collision resistance (FRI), plus the assumption of the signature scheme the bound AIR verifies (Spec 00, I2) | Any off-chain AIR, bound by the leaf's `air_vk_hash` (32 B) | Circuit commitment `32 B` plus the aggregated proof's per-input share. See Spec 03 §4: about 950–1,200 B per input for transaction-level aggregation of 32 inputs `[UNMEASURED — Phase 1]` |
+| `0xc6` | Reserved | Reserved | None in v1. Reserved for a possible future proof-verifier leaf (Spec 03, research). Per BIP-360 it succeeds unconditionally until a soft fork gives it meaning; wallets MUST NOT create `0xc6` leaves. | n/a. Phase 1 measured proofs of 223,300–224,260 B and did not propose the leaf (ADR 0001) |
 | `0xc8..0xfe` (even) | `SUITE_RESERVED` | Reserved | None. Per BIP-360, unknown leaf versions succeed unconditionally, so a future soft fork can give them meaning. | TBD |
 
 [^shrincs]: Blockstream draft BIP for `OP_CHECKSHRINCS`: 548 B stateful signature, 48 B public key, 5,777 B stateless fallback. These figures are parameter-dependent and differ between drafts: the original SHRINCS post reports ~324 B stateful (growing ~16 B per signature), and another source reports a ~4,336 B fallback. See Spec 00 §7, references [3] and [4].
@@ -69,17 +71,11 @@ In leaf versions `0xc2` and `0xc4`, the standard single-signature leaf script is
 
 It is serialized as exactly `OP_PUSHBYTES_1 <alg_tag> OP_PUSHBYTES_32 <pk_commitment> OP_CHECKAGILESIG`, i.e. `0x01 <alg_tag> 0x20 <pk_commitment> OP_CHECKAGILESIG`. This is a fixed **36-byte** leaf script (2 + 33 + 1 bytes). `alg_tag` is always pushed with `OP_PUSHBYTES_1`, even where a small-integer opcode would be shorter, so that every such leaf has the same length.
 
-**Unknown `alg_tag` values.** If `OP_CHECKAGILESIG` executes under `0xc2` or `0xc4` with an `alg_tag` that the current consensus rules don't assign, the opcode MUST behave like `OP_SUCCESSx`: the script succeeds unconditionally. This mirrors BIP-342's handling of unknown public-key types. A later soft fork can then assign the tag. Relay policy MUST treat such spends as non-standard, and wallets MUST NOT create outputs with unassigned tags. Adding a native `alg_tag` therefore takes a soft fork (Spec 00 §2.1). The `0xc6` plugin path does not.
+**Unknown `alg_tag` values.** If `OP_CHECKAGILESIG` executes under `0xc2` or `0xc4` with an `alg_tag` that the current consensus rules don't assign, the opcode MUST behave like `OP_SUCCESSx`: the script succeeds unconditionally. This mirrors BIP-342's handling of unknown public-key types. A later soft fork can then assign the tag. Relay policy MUST treat such spends as non-standard, and wallets MUST NOT create outputs with unassigned tags. Adding a native `alg_tag` therefore takes a soft fork (Spec 00 §2.1).
 
 Here `pk_commitment = TaggedHash("BitAgile/PK", alg_tag || raw_public_key)`. The full `raw_public_key` and the `signature` appear only at spend time, on the witness stack as `[ <signature>, <raw_public_key> ]`. The leaf script itself therefore has a constant size.
 
-In leaf version `0xc6` (`SUITE_STARK_VM`), the standard leaf script is:
-
-```text
-<air_vk_hash: 32 bytes> <account_pk_hash: 32 bytes> OP_STARK_VERIFY
-```
-
-It is serialized as `0x20 <air_vk_hash> 0x20 <account_pk_hash> OP_STARK_VERIFY`, which is 67 bytes. `air_vk_hash` identifies the arithmetic constraint specification of the off-chain signature verification circuit. This binds a new algorithm without a further consensus change, within the limits of the verifier profile in Spec 03.
+BitAgile v1 defines no leaf script template for `0xc6`. The research template is in Spec 03 §2.2.
 
 ## 3. `BIP-AgileHD`: Orthogonal Key Tree from One Mnemonic
 
@@ -102,7 +98,7 @@ Levels:
   - `0'`: `secp256k1` classical Schnorr
   - `1'`: structured lattice (`FN-DSA` / `ML-DSA`)
   - `2'`: hash-only signatures (`SHRINCS` / `SHRIMPS` / `SLH-DSA`)
-  - `3'`: keys bound to `STARK_VM` off-chain circuits (for example SQIsign or other emerging candidates)
+  - `3'`: reserved and unused in v1 (formerly proposed for `0xc6` proof-verified suites; see Spec 03, research). Wallets MUST NOT derive keys under it.
 - `role'`: `0'` external receive, `1'` internal change, `2'` emergency circuit-breaker rescue destination.
 - `address_index'`: address index (`0'`, `1'`, ...).
 
@@ -117,7 +113,7 @@ stream = SHAKE256("BitAgile-KeyGen-v1" || suite_id || alg_tag || leaf_entropy_32
 ```
 
 - `"BitAgile-KeyGen-v1"` is the 18-byte ASCII string, without a length prefix or terminator.
-- `suite_id` is the one-byte `leaf_version` (`0xc2`, `0xc4`, or `0xc6`).
+- `suite_id` is the one-byte `leaf_version` (`0xc2` or `0xc4`).
 - `alg_tag` is the one-byte registry value from §2.
 
 Each algorithm consumes `stream` from its start, as follows.
@@ -136,9 +132,9 @@ Each algorithm consumes `stream` from its start, as follows.
 
 ### 3.3 Default Tree Layout
 
-For each `address_index'`, the wallet builds one of the trees below. Leaves that are spent often and cheaply sit at shallow depth; fallback leaves sit deeper. Control-block size is `1 + 32 * m` bytes (§1.2). Every leaf has `m >= 1`.
+For each `address_index'`, the wallet builds the tree below. Leaves that are spent often and cheaply sit at shallow depth; fallback leaves sit deeper. Control-block size is `1 + 32 * m` bytes (§1.2). Every leaf has `m >= 1`.
 
-**Default three-leaf tree** (no `0xc6` plugin enabled):
+**Default three-leaf tree:**
 
 ```text
                     [ P2MR Merkle root M ]
@@ -150,31 +146,19 @@ For each `address_index'`, the wallet builds one of the trees below. Leaves that
                          depth 2, 65 B       depth 2, 65 B
 ```
 
-**Extended four-leaf tree** (only when the wallet has an enabled `0xc6` plugin): the `0xc4` slot becomes a branch that holds `0xc4` and `0xc6`.
-
-```text
-                    [ P2MR Merkle root M ]
-                     /                  \
-      L1: 0xc0 Schnorr                  B1
-      depth 1, control block 33 B      /    \
-                         L2: 0xc2 lattice    B2
-                         depth 2, 65 B      /    \
-                              L3: 0xc4 hash-only  L4: 0xc6 STARK_VM
-                              depth 3, 97 B       depth 3, 97 B
-```
-
-| Leaf | Default three-leaf tree | Extended four-leaf tree |
+| Leaf | Depth | Control block |
 | :--- | :--- | :--- |
-| `0xc0` | depth 1, 33 B | depth 1, 33 B |
-| `0xc2` | depth 2, 65 B | depth 2, 65 B |
-| `0xc4` | depth 2, 65 B | depth 3, 97 B |
-| `0xc6` | — | depth 3, 97 B |
+| `0xc0` | 1 | 33 B |
+| `0xc2` | 2 | 65 B |
+| `0xc4` | 2 | 65 B |
+
+v0.2.0 also defined an extended four-leaf tree with a `0xc6` leaf. It is removed in v0.3.0, because `0xc6` is not assigned (§2).
 
 Spend-cost notes:
 
 - While `secp256k1` is in `S0` (or `S1`), day-to-day spends use the depth-1 `0xc0` leaf with a 33-byte control block. Day-to-day spends then cost almost the same as today. Compared with a `P2TR` key-path spend, the `0xc0` leaf adds the 34-byte leaf script and the 33-byte control block. That is about 69 extra witness bytes in total including length prefixes, or about 17 vB.
 - After `0xc0` reaches `S2`, the wallet switches to the depth-2 `0xc2` leaf. The control block grows by 32 bytes (to 65 B). The receive address `M` does not change.
-- **Post-migration layout**: new addresses generated after `0xc0` enters `S1` SHOULD place `0xc2` at depth 1 and the hash-only leaf (and `0xc6`, if enabled) at greater depth. Such trees still have to satisfy I2 (at least two orthogonal assumptions).
+- **Post-migration layout**: new addresses generated after `0xc0` enters `S1` SHOULD place `0xc2` at depth 1 and the hash-only leaf at greater depth. Such trees still have to satisfy I2 (at least two orthogonal assumptions).
 
 ## 4. Anti-Rollback Requirements for Stateful Hash Signatures (`SHRIMPS`)
 
@@ -192,5 +176,5 @@ Before building a witness, the wallet chooses a leaf deterministically. It uses 
 
 1. List every available leaf `L_i` in the Merkle tree of the UTXO being spent.
 2. Drop leaves whose suite is currently `DisabledS2`.
-3. If any remaining leaf is `ActiveS0`, sort the leaves by expected virtual size, `vbytes(L_i) = (witness_bytes(L_i) + control_block_bytes(L_i)) / 4`, in ascending order. If a batch `STARK` aggregation service is enabled and its per-input cost is lower, route to `0xc6`. Otherwise pick the cheapest `ActiveS0` leaf.
+3. If any remaining leaf is `ActiveS0`, sort the leaves by expected virtual size, `vbytes(L_i) = (witness_bytes(L_i) + control_block_bytes(L_i)) / 4`, in ascending order, and pick the cheapest `ActiveS0` leaf.
 4. If a UTXO has only `IsolatedS1` leaves left, the wallet produces **self-healing change**. It pays the user's intended output as normal (if the recipient is already a qualifying `P2MR` address). It also forces the change output to a new-generation `P2MR` address whose tree leaves out the `S1` suite.

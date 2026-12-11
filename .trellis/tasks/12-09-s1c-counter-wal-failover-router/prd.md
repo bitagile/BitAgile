@@ -46,4 +46,4 @@ No real stateful hash suite exists in Sprint 1. SHRIMPS/SHRINCS are deferred, se
 
 ## Out of Scope
 
-- Plonky3 `0xc6` STARK circuit proving (Sprint 2) and C++ Bitcoin Core `interpreter.cpp` FFI wiring (Sprint 3).
+- Any `0xc6` / STARK work (removed from v1 by ADR 0001) and C++ Bitcoin Core `interpreter.cpp` FFI wiring (Sprint 3).
