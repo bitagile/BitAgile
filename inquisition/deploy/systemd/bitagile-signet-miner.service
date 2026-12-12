@@ -1,0 +1,24 @@
+# BitAgile Signet Block Signer Unit Template (Isolated Signer Host Only)
+# Operator deployment template for Debian Bookworm Linux hosts.
+# Seed nodes (`seed-1`, `seed-2`) and faucet hosts MUST NOT deploy or enable this unit.
+
+[Unit]
+Description=BitAgile Signet Block Signer (Isolated Signer Node Only)
+After=bitagile-signetd.service
+Requires=bitagile-signetd.service
+
+[Service]
+Type=simple
+User=bitagile
+Group=bitagile
+WorkingDirectory=/var/lib/bitagile-signet
+EnvironmentFile=/etc/bitagile-signet/miner.env
+ExecStart=/usr/bin/python3 /opt/bitcoin-inquisition/contrib/signet/miner --cli="bitcoin-cli -signet -conf=/etc/bitagile-signet/bitcoin.signet.conf -datadir=/var/lib/bitagile-signet -rpcwallet=signet_signer" generate --address=${BITAGILE_MINER_REWARD_P2MR_ADDRESS} --grind-cmd="bitcoin-util grind" --nbits=${BITAGILE_SIGNET_NBITS} --ongoing
+Restart=on-failure
+RestartSec=15
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/etc/bitagile-signet /opt/bitcoin-inquisition
+ReadWritePaths=/var/lib/bitagile-signet
