@@ -1,0 +1,27 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/agile-primitives",
+]
+exclude = [
+    "research",
+    "tools",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/bitagile/BitAgile"
+
+[workspace.dependencies]
+fips204 = { version = "0.4", default-features = false, features = ["ml-dsa-44"] }
+fips205 = { version = "0.4", default-features = false, features = ["slh_dsa_sha2_128s", "default-rng"] }
+hex = "0.4"
+hmac = "0.12"
+secp256k1 = { version = "0.29", default-features = false, features = ["alloc"] }
+sha2 = "0.10"
+sha3 = "0.10"
+subtle = "2.6"
+thiserror = "2"
+zeroize = { version = "1.8", features = ["derive"] }
