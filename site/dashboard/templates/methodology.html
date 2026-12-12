@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="$lang_code">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>$methodology_page_title</title>
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  $synthetic_banner_html
+
+  <div class="container">
+    <header class="site-header">
+      <div class="header-top">
+        <h1 class="site-title">$methodology_page_title</h1>
+        <nav class="site-nav" aria-label="Primary">
+          <a href="index.html">$methodology_back_link</a>
+        </nav>
+      </div>
+      <p class="site-subtitle">$headline_provenance · SHA-256: <code>$dataset_sha256</code></p>
+    </header>
+
+    <main>
+      <section class="section-card">
+        <h2>$methodology_s1_title</h2>
+        <p>$methodology_s1_body</p>
+        <p>
+          Reference specification:
+          <a href="https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki">BIP-360 (Pay-to-Merkle-Root)</a>
+          &nbsp;·&nbsp;
+          <a href="https://github.com/bitagile/BitAgile">github.com/bitagile/BitAgile</a>
+        </p>
+      </section>
+
+      <section class="section-card">
+        <h2>$methodology_s2_title</h2>
+        <p>$methodology_s2_body</p>
+      </section>
+
+      <section class="section-card">
+        <h2>$methodology_s3_title</h2>
+        <p>$methodology_s3_body</p>
+      </section>
+
+      <section class="section-card">
+        <h2>$section_limitations_title</h2>
+        <ol class="limitations-list">
+          <li><strong>$limitation_1_title</strong> $limitation_1_body</li>
+          <li><strong>$limitation_2_title</strong> $limitation_2_body</li>
+          <li><strong>$limitation_3_title</strong> $limitation_3_body</li>
+          <li><strong>$limitation_4_title</strong> $limitation_4_body</li>
+          <li><strong>$limitation_5_title</strong> $limitation_5_body</li>
+          <li><strong>$limitation_6_title</strong> $limitation_6_body</li>
+        </ol>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
