@@ -315,6 +315,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "exposure-core"
+version = "0.1.0"
+dependencies = [
+ "bitcoin",
+ "hex",
+ "serde",
+]
+
+[[package]]
+name = "exposure-pipeline"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "bitcoin",
+ "chrono",
+ "clap",
+ "exposure-core",
+ "hex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
 name = "exposure-scanner"
 version = "0.1.0"
 dependencies = [
@@ -322,6 +348,7 @@ dependencies = [
  "bitcoin",
  "chrono",
  "clap",
+ "exposure-core",
  "hex",
  "miniscript",
  "reqwest",
