@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "spec_version": "0.3.0",
+  "derivation_template": "m/360'/coin_type'/0'/suite_family'/0'/0'",
+  "regtest_merkle_root_hex": "06fa38404913ed3a05b88b847f628ceb65e629f05cac5038944814355beac640",
+  "regtest_script_pubkey_hex": "522006fa38404913ed3a05b88b847f628ceb65e629f05cac5038944814355beac640",
+  "regtest_bech32m_address": "bcrt1zqmarsszfz0kn5pdc3wz87c5vadj7v20stjk9qwy5fq2r2kl2ceqqmehmeh",
+  "mainnet_merkle_root_hex": "ef5ec9655530277aaec5ba6075118101f3c2a39d3e5487dfce5fa6482ed2752e",
+  "mainnet_bech32m_address": "bc1zaa0vje24xqnh4tk9hfs82yvpq8eu9gua8e2g0h7wt7nystkjw5hq7s0tge",
+  "sighash_hex": "4242424242424242424242424242424242424242424242424242424242424242",
+  "regtest_leaves": [
+    {
+      "leaf_version_hex": "0xc0",
+      "alg_tag_hex": "0x00",
+      "depth": 1,
+      "script_hex": "2027d623945a9ab607131a3a559e55b267b1bbf79ab1857126704c830d9fc8cb37ac",
+      "leaf_hash_hex": "6628de766a9dc4681e8157eceb87c7602f49dd844fc01a457c10f93ee8401334",
+      "control_block_hex": "c1798da1e243625f46ffb73c017fd16e5ab3c8d356dfa3c98b5d622c15883e4d1e",
+      "pk_commitment_hex": "463c85be26155cd74b409859d918492d1ae48dd0a0b4ea43ca45b53ce785aa64",
+      "public_key_len": 32,
+      "public_key_sha256": "f72515200316bdc2840895a39ef869e8c72d5294cad7a644cc936e9e63404d62"
+    },
+    {
+      "leaf_version_hex": "0xc2",
+      "alg_tag_hex": "0x03",
+      "depth": 2,
+      "script_hex": "0103202b531f428a9b878e9244041e6fdb9377cdda9dde636996c28bacbd59b4a2fa86ba",
+      "leaf_hash_hex": "bad9640c28a05ea6d1b6e64ac0969aa2f93a13a50068456e52b0b609b3222328",
+      "control_block_hex": "c3003d24bc3fe9e27bbf51fc715e0e4cc7dc034e5d04c3bf70437e11a2b968e0b76628de766a9dc4681e8157eceb87c7602f49dd844fc01a457c10f93ee8401334",
+      "pk_commitment_hex": "2b531f428a9b878e9244041e6fdb9377cdda9dde636996c28bacbd59b4a2fa86",
+      "public_key_len": 1312,
+      "public_key_sha256": "c3dcf048998fe5b8fa0fadac79e88b3e95e7272537457465225c0c2bae4a8ab1"
+    },
+    {
+      "leaf_version_hex": "0xc4",
+      "alg_tag_hex": "0x12",
+      "depth": 2,
+      "script_hex": "011220b3d644663d909d3ab408e5c2b384f5796576bdeabbba740743f67dd5e1dc4a76ba",
+      "leaf_hash_hex": "003d24bc3fe9e27bbf51fc715e0e4cc7dc034e5d04c3bf70437e11a2b968e0b7",
+      "control_block_hex": "c5bad9640c28a05ea6d1b6e64ac0969aa2f93a13a50068456e52b0b609b32223286628de766a9dc4681e8157eceb87c7602f49dd844fc01a457c10f93ee8401334",
+      "pk_commitment_hex": "b3d644663d909d3ab408e5c2b384f5796576bdeabbba740743f67dd5e1dc4a76",
+      "public_key_len": 32,
+      "public_key_sha256": "4c60c7f5867eba134e9f1541f70f546474d927dfeb7d507a8730bfa68a7958f2"
+    }
+  ],
+  "crisis_epochs": [
+    {
+      "epoch": 1,
+      "description": "All S0: automatic depth-1 0xc0 Schnorr selection",
+      "selected_suite_hex": "0xc0",
+      "selected_alg_tag_hex": "0x00",
+      "control_block_bytes": 33,
+      "vcu_cost": 10,
+      "s1_drain_enforced": false,
+      "witness_elements": 3,
+      "witness_total_bytes": 131,
+      "witness_sha256": "cebb09211a528d36ef2bca14d78180809e3e36b1e447540bc210a7664bbc438f"
+    },
+    {
+      "epoch": 2,
+      "description": "0xc0 IsolatedS1: blocks legacy P2WPKH and drains to upgraded P2MR",
+      "selected_suite_hex": "0xc0",
+      "selected_alg_tag_hex": "0x00",
+      "control_block_bytes": 33,
+      "vcu_cost": 10,
+      "s1_drain_enforced": true,
+      "witness_elements": 3,
+      "witness_total_bytes": 131,
+      "witness_sha256": "cebb09211a528d36ef2bca14d78180809e3e36b1e447540bc210a7664bbc438f"
+    },
+    {
+      "epoch": 3,
+      "description": "0xc0 DisabledS2: zero-address-change failover to depth-2 0xc2 ML-DSA-44",
+      "selected_suite_hex": "0xc2",
+      "selected_alg_tag_hex": "0x03",
+      "control_block_bytes": 65,
+      "vcu_cost": 15,
+      "s1_drain_enforced": false,
+      "witness_elements": 4,
+      "witness_total_bytes": 3833,
+      "witness_sha256": "f6f89297551a1f86e6e152b8dd39c72b23cfa9f270a6e2f59d718b59a08b8daa"
+    },
+    {
+      "epoch": 4,
+      "description": "0xc0 + 0xc2 DisabledS2: zero-address-change failover to depth-2 0xc4 SLH-DSA-SHA2-128s",
+      "selected_suite_hex": "0xc4",
+      "selected_alg_tag_hex": "0x12",
+      "control_block_bytes": 65,
+      "vcu_cost": 60,
+      "s1_drain_enforced": false,
+      "witness_elements": 4,
+      "witness_total_bytes": 7989,
+      "witness_sha256": "442f0e0df24b32a8baf8b0da36ab5e2a3948b50689d857409ec7172b00bddef2"
+    }
+  ]
+}
