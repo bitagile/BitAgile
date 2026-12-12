@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "datasets": [
+    {
+      "chain": "synthetic",
+      "file": "fixture.dataset.v1.json",
+      "hash": "0000000000000000000000000000000000000000000000000000000000900000",
+      "height": 900000,
+      "time": 1750000000
+    }
+  ]
+}

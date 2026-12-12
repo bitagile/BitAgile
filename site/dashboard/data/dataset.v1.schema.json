@@ -1,0 +1,145 @@
+{
+  "title": "Bitcoin Quantum Exposure Dataset v1",
+  "description": "Deterministic, aggregate-only full-chain UTXO public-key exposure dataset schema (BitAgile Track D1 / D2).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "methodology_version",
+    "chain",
+    "block",
+    "source",
+    "totals",
+    "by_tier",
+    "by_class",
+    "by_output_type",
+    "by_creation_year",
+    "satoshi_era_p2pk",
+    "exposed_share_bp"
+  ],
+  "$defs": {
+    "bucket": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sats", "outputs"],
+      "properties": {
+        "sats": { "type": "integer", "minimum": 0 },
+        "outputs": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "tier_map": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["T1", "T2", "T3"],
+      "properties": {
+        "T1": { "$ref": "#/$defs/bucket" },
+        "T2": { "$ref": "#/$defs/bucket" },
+        "T3": { "$ref": "#/$defs/bucket" }
+      }
+    }
+  },
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "methodology_version": { "type": "integer", "minimum": 1 },
+    "chain": {
+      "type": "string",
+      "enum": ["main", "test", "testnet4", "signet", "regtest", "synthetic"]
+    },
+    "block": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["height", "hash", "time"],
+      "properties": {
+        "height": { "type": "integer", "minimum": 0 },
+        "hash": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[0-9a-f]{64}$" },
+        "time": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bitcoin_core_version", "pipeline_commit"],
+      "properties": {
+        "bitcoin_core_version": { "type": "string", "minLength": 1 },
+        "pipeline_commit": { "type": "string", "minLength": 7, "maxLength": 64, "pattern": "^[0-9a-f]{7,64}$" }
+      }
+    },
+    "totals": { "$ref": "#/$defs/bucket" },
+    "by_tier": { "$ref": "#/$defs/tier_map" },
+    "by_class": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "P2PK_EXPOSED",
+        "P2TR_KEYPATH_EXPOSED",
+        "REUSED_HASH_EXPOSED",
+        "SCRIPT_REVEALED",
+        "HASH_PROTECTED",
+        "P2MR",
+        "OTHER"
+      ],
+      "properties": {
+        "P2PK_EXPOSED": { "$ref": "#/$defs/bucket" },
+        "P2TR_KEYPATH_EXPOSED": { "$ref": "#/$defs/bucket" },
+        "REUSED_HASH_EXPOSED": { "$ref": "#/$defs/bucket" },
+        "SCRIPT_REVEALED": { "$ref": "#/$defs/bucket" },
+        "HASH_PROTECTED": { "$ref": "#/$defs/bucket" },
+        "P2MR": { "$ref": "#/$defs/bucket" },
+        "OTHER": { "$ref": "#/$defs/bucket" }
+      }
+    },
+    "by_output_type": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "p2pk",
+        "p2pkh",
+        "p2sh",
+        "p2wpkh",
+        "p2wsh",
+        "p2tr",
+        "witness_v2",
+        "nonstandard",
+        "op_return"
+      ],
+      "properties": {
+        "p2pk": { "$ref": "#/$defs/bucket" },
+        "p2pkh": { "$ref": "#/$defs/bucket" },
+        "p2sh": { "$ref": "#/$defs/bucket" },
+        "p2wpkh": { "$ref": "#/$defs/bucket" },
+        "p2wsh": { "$ref": "#/$defs/bucket" },
+        "p2tr": { "$ref": "#/$defs/bucket" },
+        "witness_v2": { "$ref": "#/$defs/bucket" },
+        "nonstandard": { "$ref": "#/$defs/bucket" },
+        "op_return": { "$ref": "#/$defs/bucket" }
+      }
+    },
+    "by_creation_year": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[0-9]{4}$": { "$ref": "#/$defs/tier_map" }
+      }
+    },
+    "satoshi_era_p2pk": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sats", "outputs", "height_threshold"],
+      "properties": {
+        "sats": { "type": "integer", "minimum": 0 },
+        "outputs": { "type": "integer", "minimum": 0 },
+        "height_threshold": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "exposed_share_bp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["numerator_sats", "denominator_sats", "basis_points"],
+      "properties": {
+        "numerator_sats": { "type": "integer", "minimum": 0 },
+        "denominator_sats": { "type": "integer", "minimum": 0 },
+        "basis_points": { "type": "integer", "minimum": 0, "maximum": 10000 }
+      }
+    }
+  }
+}

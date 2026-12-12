@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="$lang_code">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>$site_title</title>
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  $synthetic_banner_html
+
+  <div class="container">
+    <header class="site-header">
+      <div class="header-top">
+        <h1 class="site-title">$site_title</h1>
+        <nav class="site-nav" aria-label="Primary">
+          <a href="index.html">$nav_dashboard</a>
+          <a href="methodology.html">$nav_methodology</a>
+          <a href="#limitations">$nav_limitations</a>
+          <a href="#data-reproduce">$nav_download</a>
+          <a href="#about">$nav_about</a>
+        </nav>
+      </div>
+      <p class="site-subtitle">$site_subtitle</p>
+    </header>
+
+    <main>
+      <section class="hero-card" aria-labelledby="headline-lead">
+        <h2 id="headline-lead" class="hero-headline">$headline_lead</h2>
+        <p class="hero-provenance">$headline_provenance (<a href="#provenance-full-hash">$short_hash</a>)</p>
+        <div class="provenance-grid">
+          <div class="prov-item" id="provenance-full-hash">
+            <span class="prov-label">$provenance_full_hash_label</span>
+            <span class="prov-value">$full_hash</span>
+          </div>
+          <div class="prov-item">
+            <span class="prov-label">$provenance_sha256_label</span>
+            <span class="prov-value">$dataset_sha256</span>
+          </div>
+          <div class="prov-item">
+            <span class="prov-label">$provenance_core_label</span>
+            <span class="prov-value">$core_version · $pipeline_commit</span>
+          </div>
+          <div class="prov-item">
+            <span class="prov-label">$provenance_chain_label</span>
+            <span class="prov-value">$chain_name</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="kpi-grid" aria-label="Summary metrics">
+        <div class="kpi-card tier-total">
+          <div class="kpi-label">$kpi_total_supply_label</div>
+          <div class="kpi-value">$total_btc $unit_btc</div>
+          <div class="kpi-sub">$total_outputs $unit_outputs</div>
+        </div>
+        <div class="kpi-card tier-t1">
+          <div class="kpi-label">$kpi_t1_label</div>
+          <div class="kpi-value">$t1_btc $unit_btc ($t1_pct%)</div>
+          <div class="kpi-sub">$t1_outputs $unit_outputs</div>
+        </div>
+        <div class="kpi-card tier-t2">
+          <div class="kpi-label">$kpi_t2_label</div>
+          <div class="kpi-value">$t2_btc $unit_btc ($t2_pct%)</div>
+          <div class="kpi-sub">$t2_outputs $unit_outputs</div>
+        </div>
+        <div class="kpi-card tier-t3">
+          <div class="kpi-label">$kpi_t3_label</div>
+          <div class="kpi-value">$t3_btc $unit_btc ($t3_pct%)</div>
+          <div class="kpi-sub">$t3_outputs $unit_outputs</div>
+        </div>
+      </section>
+
+      <!-- Section 1: Tier Breakdown -->
+      <section class="section-card" id="tiers">
+        <h2>$section_tier_title</h2>
+        <p class="section-intro">$section_tier_intro</p>
+        <div class="chart-table-pair">
+          <div class="chart-box" data-chart="tier" data-aria-label="$section_tier_title">
+            <p class="chart-fallback">$chart_noscript_note</p>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">$col_tier</th>
+                  <th scope="col">$col_definition</th>
+                  <th scope="col" class="num">$col_btc</th>
+                  <th scope="col" class="num">$col_sats</th>
+                  <th scope="col" class="num">$col_outputs</th>
+                  <th scope="col" class="num">$col_share</th>
+                </tr>
+              </thead>
+              <tbody>
+                $tier_rows_html
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 2: Exposure Class Breakdown -->
+      <section class="section-card" id="classes">
+        <h2>$section_class_title</h2>
+        <p class="section-intro">$section_class_intro</p>
+        <div class="chart-table-pair">
+          <div class="chart-box" data-chart="class" data-aria-label="$section_class_title">
+            <p class="chart-fallback">$chart_noscript_note</p>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">$col_class</th>
+                  <th scope="col">$col_tier</th>
+                  <th scope="col">$col_definition</th>
+                  <th scope="col" class="num">$col_btc</th>
+                  <th scope="col" class="num">$col_sats</th>
+                  <th scope="col" class="num">$col_outputs</th>
+                  <th scope="col" class="num">$col_share</th>
+                </tr>
+              </thead>
+              <tbody>
+                $class_rows_html
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 3: Raw Output Script Type Breakdown -->
+      <section class="section-card" id="output-types">
+        <h2>$section_output_type_title</h2>
+        <p class="section-intro">$section_output_type_intro</p>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">$col_output_type</th>
+                <th scope="col" class="num">$col_btc</th>
+                <th scope="col" class="num">$col_sats</th>
+                <th scope="col" class="num">$col_outputs</th>
+                <th scope="col" class="num">$col_share</th>
+              </tr>
+            </thead>
+            <tbody>
+              $output_type_rows_html
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Section 4: By Creation Year -->
+      <section class="section-card" id="creation-years">
+        <h2>$section_year_title</h2>
+        <p class="section-intro">$section_year_intro</p>
+        <div class="chart-table-pair">
+          <div class="chart-box" data-chart="year" data-aria-label="$section_year_title">
+            <p class="chart-fallback">$chart_noscript_note</p>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">$col_year</th>
+                  <th scope="col" class="num">$col_t1_btc</th>
+                  <th scope="col" class="num">$col_t2_btc</th>
+                  <th scope="col" class="num">$col_t3_btc</th>
+                  <th scope="col" class="num">$col_outputs</th>
+                </tr>
+              </thead>
+              <tbody>
+                $year_rows_html
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 5: Satoshi-Era P2PK Callout -->
+      <section class="section-card" id="satoshi-era-p2pk">
+        <h2>$section_satoshi_title</h2>
+        <div class="callout-box">
+          <p><strong>$section_satoshi_summary</strong></p>
+          <p class="callout-disclaimer">$section_satoshi_disclaimer</p>
+        </div>
+      </section>
+
+      <!-- Section 6: Historical Time Series -->
+      <section class="section-card" id="history">
+        <h2>$section_history_title</h2>
+        <p class="section-intro">$section_history_intro</p>
+        <div class="chart-table-pair">
+          <div class="chart-box" data-chart="history" data-aria-label="$section_history_title">
+            <p class="chart-fallback">$history_chart_fallback</p>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">$col_height</th>
+                  <th scope="col">$col_hash</th>
+                  <th scope="col" class="num">$col_t1_btc</th>
+                  <th scope="col" class="num">$col_t1_share</th>
+                </tr>
+              </thead>
+              <tbody>
+                $history_rows_html
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 7: Limitations (Rendered Directly on Main Page per R6) -->
+      <section class="section-card" id="limitations">
+        <h2>$section_limitations_title</h2>
+        <p class="section-intro">$section_limitations_intro</p>
+        <ol class="limitations-list">
+          <li><strong>$limitation_1_title</strong> $limitation_1_body</li>
+          <li><strong>$limitation_2_title</strong> $limitation_2_body</li>
+          <li><strong>$limitation_3_title</strong> $limitation_3_body</li>
+          <li><strong>$limitation_4_title</strong> $limitation_4_body</li>
+          <li><strong>$limitation_5_title</strong> $limitation_5_body</li>
+          <li><strong>$limitation_6_title</strong> $limitation_6_body</li>
+        </ol>
+        <p><a href="methodology.html">$methodology_link_cta</a></p>
+      </section>
+
+      <!-- Section 8: Data & Reproduce -->
+      <section class="section-card" id="data-reproduce">
+        <h2>$section_download_title</h2>
+        <p class="section-intro">$section_download_intro</p>
+        <div class="download-grid">
+          <a class="download-btn" href="data/$dataset_filename">$download_dataset_label ($dataset_filename)</a>
+          <a class="download-btn" href="data/$dataset_filename.sha256">$download_sha256_label (.sha256)</a>
+          <a class="download-btn" href="data/dataset.v1.schema.json">$download_schema_label</a>
+          <a class="download-btn" href="data/index.json">$download_index_label</a>
+        </div>
+        <h3>$reproduce_heading</h3>
+        <p class="section-intro">$reproduce_note</p>
+        <pre class="cmd-block"><code>cd tools &amp;&amp; cargo build --release --locked -p exposure-pipeline
+./target/release/exposure-pipeline run \
+  --height $raw_height \
+  --workdir /path/to/external-workdir \
+  --out ../data/exposure \
+  --rpc-cookie /path/to/bitcoin/.cookie \
+  --concurrency 8</code></pre>
+      </section>
+
+      <!-- Section 9: About & Pledges -->
+      <section class="section-card" id="about">
+        <h2>$section_about_title</h2>
+        <p class="section-intro">$section_about_intro</p>
+        <ul class="pledges-list">
+          <li>$pledge_1</li>
+          <li>$pledge_2</li>
+          <li>$pledge_3</li>
+          <li>$pledge_4</li>
+          <li>$pledge_5</li>
+        </ul>
+        <p>
+          <strong>$about_repo_label:</strong>
+          <a href="https://github.com/bitagile/BitAgile">github.com/bitagile/BitAgile</a>
+          &nbsp;·&nbsp;
+          <strong>$about_contact_label:</strong>
+          <a href="mailto:security@bitagile.org">security@bitagile.org</a>
+        </p>
+      </section>
+    </main>
+  </div>
+
+  <script id="exposure-payload" type="application/json">$embedded_chart_json</script>
+  <script type="module" src="assets/charts.js"></script>
+</body>
+</html>
