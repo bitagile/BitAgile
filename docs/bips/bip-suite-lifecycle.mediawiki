@@ -1,0 +1,242 @@
+<pre>
+  BIP: ?
+  Layer: Consensus (soft fork)
+  Title: Suite-Generic Cryptographic Lifecycle and Circuit Breaker
+  Authors: TBD
+  Status: Draft
+  Type: Specification
+  Assigned: ?
+  License: BSD-3-Clause
+  Requires: 360
+</pre>
+
+==Abstract==
+
+This document specifies a suite-generic three-state consensus lifecycle for retiring compromised or aging digital-signature algorithms on Bitcoin: '''Active (<code>S0</code>)''', '''Drain-Only Isolation (<code>S1</code>)''', and '''Bare-Signature Disablement (<code>S2</code>)'''. Rather than writing a one-off sunset proposal for <code>secp256k1</code> alone, an activation soft fork establishes a '''Suite Registry''' that maps legacy output script templates and Witness v2 Pay-to-Merkle-Root (<code>P2MR</code>, BIP 360) leaf versions to tracked cryptographic suites, together with two pre-committed transition mechanisms: a '''scheduled sunset''' driven by version-bits signaling and fixed block windows, and an emergency '''canary challenge fast-track''' triggered on chain by an objective cryptographic break proof. In <code>S1</code>, existing outputs remain spendable by their suite, but every non-<code>OP_RETURN</code> output of the spending transaction MUST target a Witness v2 or higher output. In <code>S2</code>, bare-signature spends of the disabled suite are rejected; funds remain spendable through an uncompromised orthogonal script leaf in the same <code>P2MR</code> tree or through a non-bare legacy rescue protocol (Commit-Delay-Reveal for unexposed public keys), with one explicit freeze exception for already-exposed outputs that possess no asymmetric rescue path.
+
+==Motivation==
+
+Every satoshi in circulation is fungible, so the security of the Bitcoin supply against forgery is bounded by the '''weakest''' signature algorithm consensus still accepts unconditionally (the ''weakest-link problem''). Adding post-quantum or alternative signature opcodes in Witness v2 <code>P2MR</code> script trees (BIP 360) gives proactive holders a safe destination, yet leaves the network exposed if dormant BTC remain indefinitely spendable under a broken algorithm—such as early bare <code>P2PK</code> outputs or reused elliptic-curve addresses (commonly estimated at ~1.7 million BTC <code>[CITATION NEEDED]</code>) once a cryptographically relevant quantum computer (CRQC) arrives. Forged spends from unmigrated outputs would trigger severe market sell pressure and erode confidence across all holders.
+
+Post-quantum schemes themselves face ongoing algebraic cryptanalysis: structured lattices, multivariate systems, and isogenies rest on newer hardness assumptions than SHA-256. Hard-coding a one-off sunset from <code>secp256k1</code> to a single replacement algorithm would force Bitcoin to negotiate another bespoke sunset BIP if that replacement later suffers a dimension-reduction or zero-day break.
+
+Retiring signature algorithms therefore calls for a reusable consensus state machine meeting three goals:
+
+# '''Suite generality:''' Identical states, validation hooks, and triggers govern <code>secp256k1</code> (legacy outputs and <code>P2MR</code> <code>0xc0</code> leaves) and any future post-quantum suite under <code>P2MR</code>.
+# '''Dual-speed response:''' Multi-year scheduled windows handle gradual erosion, while an on-chain canary proof fast-tracks an emergency transition to <code>S2</code> within a bounded grace buffer without waiting for new node software.
+# '''Non-confiscatory deprecation wherever knowledge asymmetry exists:''' Legitimate holders keep an upgrade or rescue path at every stage, with one explicit exception where a public key is already exposed on chain and no cryptographic asymmetry distinguishes owner from attacker.
+
+==Specification==
+
+The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in RFC 2119.
+
+===Suite Definition and Registry===
+
+A '''cryptographic suite''' (<code>suite_id</code>) is an abstract consensus identifier for a family of spending conditions resting on a shared hardness assumption. Consensus maintains a '''Suite Registry''' mapping each <code>suite_id</code> to:
+* '''Lifecycle State''' <code>State(suite_id) &isin; { S0, S1, S2 }</code>, initialized to <code>S0</code> at suite activation.
+* '''Suite Matcher''' <code>ResolveSuite(prevout, witness, script_exec)</code> binding input spends to <code>suite_id</code> via:
+** Legacy output classification (<code>P2PK</code>, <code>P2PKH</code>, bare <code>P2MS</code>, <code>P2SH</code>, SegWit v0 <code>P2WPKH</code> / <code>P2WSH</code>, or SegWit v1 <code>P2TR</code> key-path and <code>0xc0</code> script-path spends executing elliptic-curve signature opcodes), or
+** Witness v2 <code>P2MR</code> (BIP 360) script-path dispatch keyed by <code>(leaf_version, alg_tag)</code>, where <code>leaf_version = control_block[0] &amp; 0xfe</code> and <code>alg_tag</code> is an optional 1-byte stack algorithm selector (or <code>None</code> when <code>leaf_version</code> uniquely identifies the engine, as in BIP 342 <code>0xc0</code>).
+* '''<code>S1</code> Cost Surcharge''' (<code>surcharge_cost</code>) in block verification cost units (or <code>sigops</code> weight).
+* Optional '''Canary Descriptor''' <code>(canary_predicate, canary_grace_blocks)</code> and optional '''Legacy Rescue Predicate''' (Commit-Delay-Reveal).
+
+If an input evaluates multiple signature checks (e.g. a hybrid <code>AND</code> or multisig script), <code>ResolveSuites(input)</code> returns every suite whose signature opcode is actually executed and succeeds; every resolved suite MUST satisfy the validation rules below. Unexecuted branches (unspent sibling <code>P2MR</code> leaves or untaken <code>OP_IF</code> branches) do NOT resolve to a suite.
+
+====Worked Example 1: <code>SUITE_SECP256K1</code>====
+
+<code>SUITE_SECP256K1</code> covers every spend secured by the <code>secp256k1</code> discrete logarithm assumption:
+* Legacy and SegWit v0 ECDSA spends: <code>P2PK</code>, <code>P2PKH</code>, bare multisig, <code>P2WPKH</code>, and any <code>P2SH</code> / <code>P2WSH</code> script evaluating non-empty <code>OP_CHECKSIG</code>, <code>OP_CHECKSIGVERIFY</code>, <code>OP_CHECKMULTISIG</code>, or <code>OP_CHECKMULTISIGVERIFY</code>.
+* SegWit v1 Taproot (BIP 341 / BIP 342): all <code>P2TR</code> key-path spends, plus <code>P2TR</code> <code>0xc0</code> script-path spends evaluating non-empty <code>OP_CHECKSIG</code>, <code>OP_CHECKSIGVERIFY</code>, or <code>OP_CHECKSIGADD</code>.
+* SegWit v2 <code>P2MR</code> (BIP 360): <code>P2MR</code> <code>0xc0</code> script-path spends evaluating non-empty <code>OP_CHECKSIG</code>, <code>OP_CHECKSIGVERIFY</code>, or <code>OP_CHECKSIGADD</code>.
+
+Hash-locked or timelocked <code>0xc0</code> spends evaluating zero non-empty signature checks do not invoke <code>SUITE_SECP256K1</code>.
+
+====Worked Example 2: Hypothetical Post-Quantum Lattice Suite (<code>SUITE_LATTICE_MLDSA44</code>)====
+
+Suppose a post-quantum soft fork adds lattice leaf version <code>0xc2</code> under BIP 360 <code>P2MR</code> with selector <code>alg_tag = 0x03</code> (FIPS 204 <code>ML-DSA-44</code>), registering <code>SUITE_LATTICE_MLDSA44</code> at <code>S0</code> alongside an orthogonal <code>0xc4</code> hash-only leaf (FIPS 205 <code>SLH-DSA</code>). If lattice cryptanalysis later erodes <code>ML-DSA-44</code>, <code>SUITE_LATTICE_MLDSA44</code> transitions <code>S0 &rarr; S1 &rarr; S2</code>: spends via <code>(0xc2, 0x03)</code> become drain-only in <code>S1</code> and invalid in <code>S2</code>, while the same UTXO remains spendable in <code>S0</code> via its sibling <code>0xc4</code> leaf without changing the <code>P2MR</code> address.
+
+===Lifecycle States and Transition Graph===
+
+For every registered <code>suite_id</code>, <code>State(suite_id)</code> MUST be one of <code>S0</code>, <code>S1</code>, or <code>S2</code>. Transitions are **monotonically restrictive and irreversible**:
+
+* '''Allowed transitions:'''
+** <code>S0 &rarr; S1</code> (via scheduled sunset deployment only).
+** <code>S1 &rarr; S2</code> (via scheduled sunset height or canary challenge fast-track).
+** <code>S0 &rarr; S2</code> (via canary challenge fast-track only).
+* '''Forbidden transitions:''' Reverse transitions (<code>S1 &rarr; S0</code>, <code>S2 &rarr; S1</code>, <code>S2 &rarr; S0</code>) MUST NOT occur. If a parameter flaw in a disabled suite is later fixed, the fixed algorithm MUST be deployed as a distinct <code>suite_id</code> (new <code>alg_tag</code> or <code>leaf_version</code>) via a new soft fork.
+
+===State &times; Input / Output Validation Rules===
+
+{| class="wikitable"
+|-
+! Suite State
+! Bare-Signature Input Spend
+! Matured Commit-Delay-Reveal (CDR) Input Spend
+! Orthogonal Sibling <code>P2MR</code> Leaf Input Spend
+! Transaction Output Constraint
+|-
+| '''<code>S0</code> (Active)'''
+| '''VALID''' (standard suite verification cost)
+| Not applicable (normal spend is cheaper and unrestricted)
+| '''VALID''' (governed by sibling leaf's own suite state)
+| '''None''' (any consensus-valid output script permitted)
+|-
+| '''<code>S1</code> (Drain-Only Isolation)'''
+| '''VALID''' with mandatory <code>surcharge_cost</code> added to block verification budget
+| '''VALID''' (optional pre-<code>S2</code> staging; subject to drain-only output constraint)
+| '''VALID'''; if the chosen sibling leaf is in <code>S0</code>, no <code>S1</code> surcharge or output restriction applies
+| '''Drain-Only Rule REQUIRED:''' every non-<code>OP_RETURN</code> output MUST be Witness v2+ (<code>P2MR</code> or higher)
+|-
+| '''<code>S2</code> (Bare-Signature Disablement)'''
+| '''INVALID''' (fail immediately with <code>SCRIPT_ERR_SUITE_DISABLED</code>)
+| '''VALID''' if and only if prevout public key was '''unexposed''' prior to commitment maturity and commitment matches <code>(outpoint, txid)</code>
+| '''VALID''' provided the spent sibling leaf resolves to a suite in <code>S0</code> or <code>S1</code> (never touches the <code>S2</code> suite)
+| '''Drain-Only Rule REQUIRED''' on all CDR reveal transactions; governed by sibling suite state for orthogonal <code>P2MR</code> spends
+|}
+
+====Normative Validation Rules====
+
+# '''<code>S0</code> (Active) Validation:''' When <code>State(suite_id) == S0</code>, inputs resolving to <code>suite_id</code> MUST be validated using the suite's normal signature verification rules and base verification cost. Consensus MUST NOT impose suite-specific restrictions on transaction outputs.
+# '''<code>S1</code> (Drain-Only Isolation) Input Validation:''' When <code>State(suite_id) == S1</code>, an input resolving to <code>suite_id</code> MAY still authenticate a spend using its standard signature, and consensus MUST add <code>surcharge_cost(suite_id)</code> to the transaction's verification cost accounting.
+# '''Drain-Only Output Rule:''' Whenever a transaction contains '''at least one''' input that either (a) resolves to any suite with <code>State(suite_id) == S1</code>, or (b) spends an output via an <code>S2</code> rescue mechanism (Commit-Delay-Reveal), '''every''' transaction output MUST satisfy one of the following two formats, or the transaction MUST be rejected with <code>SCRIPT_ERR_INVALID_S1_DRAIN_OUTPUT</code>:
+#* '''Unspendable data output:''' <code>scriptPubKey[0] == OP_RETURN</code> (<code>0x6a</code>), OR
+#* '''Upgraded Witness v2+ output:''' a native SegWit witness program (BIP 141) whose witness version byte encodes version <code>v &isin; [2, 16]</code> (<code>OP_2</code> through <code>OP_16</code>, <code>0x52..0x60</code>)—for Witness v2 (BIP 360 <code>P2MR</code>), exact length 34 bytes: <code>0x52 0x20 &lt;32-byte Merkle root&gt;</code>. Outputs paying legacy <code>P2PK</code>, <code>P2PKH</code>, <code>P2MS</code>, <code>P2SH</code>, SegWit v0 (<code>P2WPKH</code>, <code>P2WSH</code>), or SegWit v1 (<code>P2TR</code>) MUST be rejected, and a transaction subject to the Drain-Only Output Rule MUST contain at least one Witness v2+ output (it MUST NOT burn 100% of value into <code>OP_RETURN</code>).
+# '''<code>S2</code> (Bare-Signature Disablement) Rejection Rule:''' When <code>State(suite_id) == S2</code>, any input whose execution resolves to <code>suite_id</code> via a bare signature or bare public key MUST fail immediately with <code>SCRIPT_ERR_SUITE_DISABLED</code>, '''except''' when the transaction satisfies the suite's consensus rescue predicate (Commit-Delay-Reveal, below). Spending a different leaf of the same <code>P2MR</code> output whose script resolves exclusively to a suite in <code>S0</code> (or <code>S1</code>) does not invoke <code>suite_id</code> and MUST remain valid under that sibling suite's rules.
+
+===<code>S2</code> Rescue Requirement and Commit-Delay-Reveal (CDR)===
+
+To prevent confiscation of unmigrated single-suite legacy outputs whose public keys have '''never been exposed on chain''' (e.g. unspent, non-reused <code>P2PKH</code>, <code>P2WPKH</code>, <code>P2SH</code>, or <code>P2WSH</code> outputs), an activation deployment retiring a legacy suite SHOULD enable '''Commit-Delay-Reveal (CDR)''' at <code>S2</code>:
+
+# '''Commit phase:''' The holder constructs—without broadcasting—a reveal transaction <code>R</code> spending the legacy <code>outpoint</code> exclusively to Witness v2+ outputs (obeying the Drain-Only Output Rule). Using a separate input funded from an active (<code>S0</code>) suite, the holder confirms an on-chain commitment output carrying <code>C = TaggedHash("BIP-Lifecycle/CDR-v1", outpoint || txid(R))</code> (exact carrier format and tag finalized per deployment). Neither the legacy public key nor any signature under the <code>S2</code> suite appears in the commitment transaction.
+# '''Delay phase:''' The commitment transaction MUST achieve at least <code>CDR_DELAY</code> confirmations (and, if configured, MUST NOT exceed <code>CDR_EXPIRY</code> blocks) before <code>R</code> becomes valid. <code>CDR_DELAY</code> MUST comfortably exceed realistic block-reorganization depth and mempool confirmation latency (for example, <code>144</code> to <code>1,008</code> blocks; exact parameter per deployment).
+# '''Reveal phase:''' Once the commitment has matured by <code>CDR_DELAY</code> blocks, <code>R</code> MAY be included in a block despite <code>State(suite_id) == S2</code>, provided:
+#* A matured, unexpired on-chain commitment <code>C</code> matching <code>(outpoint, txid(R))</code> exists;
+#* <code>R</code> satisfies the Drain-Only Output Rule; and
+#* The spent <code>prevout</code> is '''not''' on-chain key-exposed prior to the commitment's confirmation height. Specifically, consensus MUST reject CDR reveals for bare-key script types (<code>P2PK</code>, bare <code>P2MS</code>, and SegWit v1 <code>P2TR</code> key-path spends) and for hash-based scriptPubKeys whose public key or redeem/witness script was already revealed by an earlier confirmed spend on chain (tracked via a UTXO exposure bit or snapshot committed at the <code>S2</code> transition height).
+
+===Exception for Exposed Outputs Without a Rescue Path===
+
+Outputs meeting '''both''' of the following conditions have '''no valid spend path''' once their sole governing suite enters <code>S2</code>, and therefore become unspendable ('''frozen''') at the <code>S2</code> activation height:
+
+# '''Public key already exposed on chain:''' bare <code>P2PK</code> and bare multisig outputs, SegWit v1 <code>P2TR</code> outputs without an uncompromised non-<code>S2</code> script-path leaf, reused <code>P2PKH</code> / <code>P2WPKH</code> addresses from which at least one prior spend has confirmed, and <code>P2SH</code> / <code>P2WSH</code> outputs whose script (and embedded public keys) was revealed by an earlier spend; AND
+# '''Unmigrated prior to <code>S2</code>:''' the output was not spent into a Witness v2+ output during <code>S0</code> or the <code>S1</code> drain-only window.
+
+Frozen outputs MUST remain in the UTXO set (a freeze is not an irreversible supply burn), leaving open the possibility that a future consensus soft fork introduces an asymmetric cryptographic rescue verifier for qualifying subsets (see Rationale).
+
+==Rationale==
+
+===Why Freeze Exposed Outputs Without a Rescue Path?===
+
+Once an attacker possesses a CRQC (or a practical algebraic key-recovery attack against a broken suite), any output whose public key is already visible on chain has '''zero cryptographic knowledge asymmetry''' under bare-signature verification: the attacker can compute the secret key <code>k</code> from the public key <code>P</code> and produce the exact same valid signature—or the exact same Commit-Delay-Reveal commitment—as the legitimate owner. Leaving bare signatures or CDR open for exposed outputs in <code>S2</code> would not rescue passive owners; it would hand those coins to the fastest attacker, inflicting an inflation-like supply shock on every BTC holder via fungibility.
+
+Freezing unmigrated exposed outputs at <code>S2</code> is therefore a bounded last resort, softened by two structural mitigations:
+# Holders have the entire <code>S0</code> period plus the multi-year <code>S1</code> drain-only period to move funds via an ordinary transaction.
+# Because frozen outputs remain in the UTXO set rather than being destroyed, a later consensus soft fork can add a zero-knowledge rescue verifier if and when one becomes practical within Bitcoin's block validation bounds. Notably, BIP 361 reaches the same conclusion for bare <code>P2PK</code> outputs—excluding them from its rescue protocol because no parent-key knowledge asymmetry exists, and deferring <code>P2PK</code> supply-rate limits to a separate "Hourglass" proposal.
+
+===Open Design Risks of the Canary Fast-Track===
+
+While an on-chain canary eliminates governance paralysis during a zero-day break, it introduces three open game-theoretic and cryptographic risks that deployments must weigh:
+
+# '''Solution withholding (silent exploitation):''' A rational, profit-maximizing attacker who privately achieves the first CRQC or cryptanalytic break has a strong incentive ''not'' to solve the canary immediately, and instead silently sweep high-value exposed outputs while <code>State(suite)</code> remains <code>S0</code>. The canary fast-track therefore acts as a '''public tripwire''' triggerable by white-hat researchers, academic breakthroughs, or competing attackers—not a guarantee against covert first-mover theft. Scheduled sunset windows and proactive migration into <code>P2MR</code> remain essential.
+# '''Canary griefing and market panic:''' If a canary challenge is parameterized slightly weaker than full suite parameters ("early-warning canary"), solving it triggers a mandatory <code>canary_grace_blocks</code> countdown to <code>S2</code>, causing severe fee spikes and market volatility even if full-size keys still require additional attacker work. Conversely, a full-strength canary gives zero lead time ahead of full key recovery.
+# '''False triggers from instance-generation bugs:''' If the nothing-up-my-sleeve derivation of <code>canary_predicate</code> contains a subtle algebraic flaw or trapdoor not shared by real user keys, solving the canary would falsely drive a healthy suite into <code>S2</code>. Canary generation scripts MUST therefore be reproducible, audited, and derived solely from public hash-to-structure procedures with formal reductions to standard suite hardness.
+
+===Why Seed-Lifting Is Not Required in Consensus===
+
+An alternative rescue proposal for HD-derived exposed outputs—commonly called '''Seed-Lifting''' (originating in a 2023 seed-lifting paper <code>[CITATION NEEDED]</code>, discussed alongside commit/reveal in BIP 361, and prototyped in an April 2026 <code>bitcoin-dev</code> post using the RISC Zero zkVM, which reported ~55 s proving on an Apple M4 Max, ~1.7 MB proofs, and ~1.8 s verification; cf. Ethereum EIP-8425 reporting ~222 KB proofs)—proves in zero knowledge that the spender knows an upstream BIP-39 / hardened BIP-32 <code>HMAC-SHA512</code> seed preimage without revealing the public key or signature. Even optimized succinct STARK proofs measured in BitAgile Phase 1 (~223 KB proof size, ~10–12.7 ms verification, and algebraic hash commitments) remain well outside conservative Bitcoin per-input witness and verification-time budgets today. This lifecycle BIP intentionally avoids depending on any on-chain STARK verifier (<code>OP_STARK_VERIFY</code> or leaf version <code>0xc6</code>): Commit-Delay-Reveal uses only existing symmetric hashes for unexposed legacy coins, while frozen HD-derived exposed outputs remain untouched in the UTXO set so a future soft fork could attach a succinct proof verifier later without redesigning the <code>S0 / S1 / S2</code> lifecycle.
+
+==Backwards Compatibility==
+
+This proposal is a '''consensus-tightening soft fork'''. Every block and transaction valid under the new rules (including <code>S1</code> output restrictions and <code>S2</code> bare-signature rejections) is also valid under pre-activation consensus rules (assuming BIP 360 Witness v2 is active, or treated as unknown SegWit v2 witness programs by older nodes per BIP 141 / BIP 350).
+
+Unupgraded wallets face two operational impacts once a suite leaves <code>S0</code>:
+* In <code>S1</code>, legacy wallets that construct change outputs paying <code>P2PKH</code>, <code>P2WPKH</code>, or <code>P2TR</code> when spending an <code>S1</code> input will produce non-standard / consensus-invalid transactions rejected by upgraded nodes. Wallets MUST upgrade to direct change (and recipient payments) to Witness v2+ <code>P2MR</code> addresses.
+* In <code>S2</code>, unupgraded wallets attempting bare-signature spends of the disabled suite will fail validation; spending unexposed legacy outputs requires CDR-capable wallet tooling, and spending multi-leaf <code>P2MR</code> outputs requires selecting a non-disabled sibling leaf.
+
+==Deployment==
+
+This specification separates '''machinery activation''' (one soft fork establishing the Suite Registry, validation rules, and pre-committed transition triggers) from '''per-suite state transitions''' (dual-speed activation).
+
+===Scheduled Sunset (Version Bits + Fixed Block Windows)===
+
+For gradual deprecation of a registered <code>suite_id</code> currently in <code>S0</code>, a BIP 9 / version-bits signaling deployment specifies two fixed block-height offsets relative to the deployment's lock-in or activation height <code>H_lock</code>:
+
+* <code>H_S1 = H_lock + W_S1</code>: at height <code>H_S1</code>, <code>State(suite_id)</code> transitions from <code>S0</code> to <code>S1</code>.
+* <code>H_S2 = H_S1 + W_S2</code>: at height <code>H_S2</code>, <code>State(suite_id)</code> transitions from <code>S1</code> to <code>S2</code> (unless already moved to <code>S2</code> earlier by the canary fast-track).
+
+''Example parameters (illustrative, not normative final values):'' <code>W_S1 = 52,560</code> blocks (~1 year after signaling lock-in) to enter <code>S1</code>, followed by <code>W_S2 = 105,120</code> blocks (~2 additional years in drain-only isolation) before entering <code>S2</code>. For comparison, BIP 361 specifies roughly 160,000 blocks (~3 years) from activation to its Phase A restriction.
+
+===Canary Challenge Fast-Track===
+
+To defend against a sudden mathematical or quantum break that outpaces multi-year signaling, the soft fork that registers a suite MAY commit to a '''Canary Descriptor''' <code>(suite_id, canary_predicate, canary_grace_blocks)</code>:
+
+# '''Canary instance commitment:''' <code>canary_predicate</code> encodes a hard cryptographic challenge instance for <code>suite_id</code> generated transparently with no known trapdoor or secret key—for example, a nothing-up-my-sleeve <code>secp256k1</code> point derived by hashing a fixed domain string directly to curve coordinates (with no known discrete logarithm or HD seed), or a conservatively parameterized Module-LWE / Module-SIS challenge instance for a lattice suite.
+# '''On-chain trigger:''' Any block at height <code>H_solve</code> while <code>State(suite_id) &isin; {S0, S1}</code> MAY include a special canary-proof transaction (or designated control output/input) carrying a witness <code>W_canary</code> such that <code>canary_predicate(W_canary) == true</code>. To prevent mempool fee-sniping of the canary proof itself, <code>canary_predicate</code> MUST NOT require binding to a specific reward destination (anyone who observes <code>W_canary</code> can mine it).
+# '''Deterministic grace buffer and transition:''' Confirmation of a valid canary solution in block <code>H_solve</code> immediately locks in an emergency transition:
+#* If <code>State(suite_id) == S0</code>, nodes SHOULD immediately apply <code>S1</code> mempool policy and prioritize <code>P2MR</code> migration spends during the buffer window.
+#* At block height <code>H_S2_fast = min(H_S2_scheduled, H_solve + canary_grace_blocks)</code>, <code>State(suite_id)</code> transitions deterministically to <code>S2</code> across all consensus nodes without further miner signaling or software upgrades.
+#* ''Example buffer parameter (illustrative):'' <code>canary_grace_blocks = 2,016</code> blocks (~14 days), giving active holders and custodians an emergency window to drain unexposed or multi-leaf funds while bounding the attacker's exploitation window.
+
+==Reference Implementation==
+
+To be provided; see BitAgile Sprint 3&prime; (Bitcoin Inquisition signet integration and Rust policy/verifier reference crates).
+
+==Test Vectors==
+
+TBD.
+
+==Related Work==
+
+===Relationship to BIP 360 (<code>P2MR</code>)===
+
+BIP 360 (Draft, v0.12.1 / v0.13.0) defines Witness v2 Pay-to-Merkle-Root outputs, removing Taproot's quantum-vulnerable internal key path so unspent outputs expose only a 32-byte SHA-256 Merkle root against long-exposure attacks. BIP 360 intentionally leaves post-quantum signature opcodes and legacy-algorithm deprecation to separate proposals. This document builds directly on BIP 360 by using Witness v2+ outputs as the mandatory <code>S1</code> drain destination and by tracking individual <code>P2MR</code> leaf versions in the Suite Registry.
+
+===Relationship to BIP 361 (Post-Quantum Migration and Legacy Signature Sunset)===
+
+BIP 361 (Draft, assigned 2026-02-11) proposes a two-phase sunset specifically for legacy ECDSA and Schnorr signatures:
+* '''BIP 361 Phase A''' (~160,000 blocks / ~3 years after activation) disallows creating new outputs that pay quantum-vulnerable scripts. This corresponds to '''<code>S1</code> (Drain-Only Isolation)''', with one structural refinement: <code>S1</code> scopes the output restriction to transactions that actually spend an <code>S1</code> input (forcing migrating coins forward into Witness v2+ without needing an exhaustive ban list over arbitrary script bytes in unrelated transactions, though a network-wide output creation ban can also be expressed if desired).
+* '''BIP 361 Phase B''' (scheduled at a flag-day height; note that BIP 361's draft text states ~5 years after activation in its abstract and 2 years after Phase A in its schedule table) disables bare legacy ECDSA/Schnorr spends unless accompanied by a quantum-safe rescue protocol based on parent-key knowledge asymmetry (discussing both ZK-STARK proofs and commit/reveal), while excluding <code>P2PK</code> in favor of a separate "Hourglass" BIP. This corresponds directly to '''<code>S2</code> (Bare-Signature Disablement)''' with Commit-Delay-Reveal and the §Exception freeze rule.
+
+'''How this draft relates to BIP 361:''' This specification is designed as a '''reusable state-machine framework in which BIP 361 can be expressed''', not as a competing proposal. Expressing BIP 361 as the <code>SUITE_SECP256K1</code> instantiation of this lifecycle adds three capabilities:
+# '''Suite-generic reuse:''' Future post-quantum suites (lattice, code, multivariate, or stateful hash) automatically inherit the exact same <code>S0 &rarr; S1 &rarr; S2</code> states and wallet failover semantics without drafting a new sunset BIP per algorithm.
+# '''Orthogonal multi-leaf continuity:''' When a <code>P2MR</code> output commits to two or more orthogonal suites (for example, <code>0xc0</code> Schnorr + lattice + hash-only), moving one suite to <code>S2</code> causes zero address change and requires no multi-transaction rescue ceremony—the wallet simply spends an active sibling leaf.
+# '''Canary challenge fast-track:''' Complements fixed multi-year flag days with an objective on-chain emergency trigger if a cryptanalytic break arrives ahead of schedule.
+
+==Acknowledgements==
+
+This draft builds on the threat models, output designs, and sunset mechanisms developed by the authors of BIP 360 (Hunter Beast, Ethan Heilman, Isabel Foxen Duke), BIP 361 (Jameson Lopp, Christian Papathanasiou, Ian Smith, Joe Ross, Steve Vaile, Pierre-Luc Dallaire-Demers), and the broader <code>bitcoin-dev</code> and Delving Bitcoin post-quantum research community.
+
+==References==
+
+# [[bip-0002.mediawiki|BIP 2: BIP process, revised]]
+# [[bip-0009.mediawiki|BIP 9: Version bits with timeout and delay]]
+# [[bip-0141.mediawiki|BIP 141: Segregated Witness (Consensus layer)]]
+# [[bip-0341.mediawiki|BIP 341: Taproot: SegWit version 1 spending rules]]
+# [[bip-0342.mediawiki|BIP 342: Validation of Taproot Scripts]]
+# [[bip-0350.mediawiki|BIP 350: Bech32m format for v1+ witness addresses]]
+# [https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki BIP 360: Pay-to-Merkle-Root (P2MR) (Draft)]
+# [https://github.com/bitcoin/bips/blob/master/bip-0361.mediawiki BIP 361: Post-Quantum Migration and Legacy Signature Sunset (Draft)]
+# [https://groups.google.com/g/bitcoindev/c/Q06piCEJhkI Olaoluwa Osuntokun, "Post-Quantum BIP-86 Recovery via zk-STARK Proof of BIP-32 Seed Knowledge", bitcoin-dev mailing list, April 2026]
+# [https://eips.ethereum.org/assets/eip-8425/ EIP-8425: Seed-to-account zero-knowledge recovery proof assets]
+# [https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.204.pdf NIST FIPS 204: Module-Lattice-Based Digital Signature Standard (ML-DSA), August 2024]
+# [https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.205.pdf NIST FIPS 205: Stateless Hash-Based Digital Signature Standard (SLH-DSA), August 2024]
+
+<!--
+R8: Intentional Deviations from BitAgile Spec 02 v0.2.0 (Aligned with v0.3.0)
+
+1. Removed normative dependence on `0xc6` / `OP_STARK_VERIFY` (Spec 02 v0.2.0 §2.1, §2.3, §3, §4):
+   - Deviation: Spec 02 v0.2.0 used Seed-Lifting verified by `0xc6` `OP_STARK_VERIFY` (`800 VCU`) as the primary `S2` HD rescue path and allowed `0xc6` plugins without a fork.
+   - Reason: Per R7 and ADR 0001 / Spec 02 v0.3.0, Phase 1 succinct STARK proofs (~223 KB, ~10–12.7 ms verify) exceed on-chain witness and CPU budgets. Commit-Delay-Reveal (CDR) is the normative `S2` legacy rescue path; Seed-Lifting is discussed only in Rationale.
+
+2. Widened `S2` freeze exception from "non-HD P2PK only" to "all unmigrated on-chain key-exposed outputs" (Spec 02 v0.2.0 §3.4 vs. v0.3.0 §3.4):
+   - Deviation: Spec 02 v0.2.0 §3.4 froze only non-HD exposed outputs because HD exposed outputs relied on `OP_STARK_VERIFY`.
+   - Reason: Without an on-chain ZK verifier, CDR cannot protect already-exposed keys. Frozen UTXOs remain in the UTXO set so a future ZK rescue soft fork can restore HD-derived subsets.
+
+3. Generalized suite identification to an abstract Suite Registry (`ResolveSuite`):
+   - Deviation: Spec 02 v0.2.0 referenced BitAgile-specific `leaf_version` numbers (`0xc0`, `0xc2`, `0xc4`, `0xc6`) and `80,000 VCU`.
+   - Reason: R2 requires a standalone BIP applicable to `secp256k1` (generalizing BIP 361) and any future post-quantum BIP without requiring BitAgile's remaining specs.
+
+4. Explicit ban on reverse state transitions and 100%-`OP_RETURN` `S1` transactions:
+   - Deviation: Spec 02 v0.2.0 omitted explicit prohibitions on reverse transitions (`S1 -> S0`, `S2 -> S1`) and `OP_RETURN`-only `S1` spends.
+   - Reason: R3 requires complete, unambiguous validator rules.
+-->
