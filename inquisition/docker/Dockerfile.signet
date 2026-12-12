@@ -1,0 +1,111 @@
+# Reproducible Multi-Stage Container for BitAgile Bitcoin Inquisition 29.x Signet Node
+#
+# Spec 04 §3.2 rule 6:
+# - Builds `libbitagile_verify.a` from locked workspace `Cargo.lock`
+# - Applies `0001`, `0002`, and `0003` onto pinned Bitcoin Inquisition commit `3db09a1b5821b049af295091055c39e0f80846c7`
+# - Emits `/opt/bitagile/SHA256SUMS` covering `libbitagile_verify.a`, `bitcoind`, `bitcoin-cli`, `bitcoin-tx`, and `bitcoin-util`
+
+ARG DEBIAN_SNAPSHOT_TAG=bookworm-20241202-slim
+ARG RUST_TOOLCHAIN_TAG=1.83.0-bookworm
+ARG INQUISITION_COMMIT=3db09a1b5821b049af295091055c39e0f80846c7
+
+# ------------------------------------------------------------------------------
+# Stage 1: Deterministic Rust C-FFI Verifier Archive (`libbitagile_verify.a`)
+# ------------------------------------------------------------------------------
+FROM rust:${RUST_TOOLCHAIN_TAG} AS rust-verifier
+
+WORKDIR /src/bitagile
+COPY Cargo.toml Cargo.lock ./
+COPY crates/agile-primitives ./crates/agile-primitives
+COPY crates/agile-p2mr-wallet ./crates/agile-p2mr-wallet
+COPY crates/bitagile-ffi ./crates/bitagile-ffi
+
+ENV CARGO_INCREMENTAL=0 \
+    SOURCE_DATE_EPOCH=1733961600
+
+RUN cargo build --release --locked -p bitagile-ffi && \
+    mkdir -p /out && \
+    cp target/release/libbitagile_verify.a /out/libbitagile_verify.a && \
+    sha256sum /out/libbitagile_verify.a > /out/libbitagile_verify.a.sha256
+
+# ------------------------------------------------------------------------------
+# Stage 2: Bitcoin Inquisition 29.x + Patches 0001..0003 (`bitcoind` + `miner`)
+# ------------------------------------------------------------------------------
+FROM debian:${DEBIAN_SNAPSHOT_TAG} AS inquisition-builder
+ARG INQUISITION_COMMIT
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    SOURCE_DATE_EPOCH=1733961600
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      build-essential \
+      ca-certificates \
+      cmake \
+      git \
+      libboost-dev \
+      libevent-dev \
+      libsqlite3-dev \
+      ninja-build \
+      pkg-config \
+      python3 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src
+COPY --from=rust-verifier /out/libbitagile_verify.a /out/libbitagile_verify.a
+COPY --from=rust-verifier /out/libbitagile_verify.a.sha256 /out/libbitagile_verify.a.sha256
+COPY inquisition /src/bitagile-inquisition
+
+RUN git clone --filter=blob:none https://github.com/bitcoin-inquisition/bitcoin.git /src/inquisition && \
+    git -C /src/inquisition checkout "${INQUISITION_COMMIT}" && \
+    git -C /src/inquisition apply --check /src/bitagile-inquisition/patches/0001-bip360-p2mr-v0.13-heretical.patch && \
+    git -C /src/inquisition apply /src/bitagile-inquisition/patches/0001-bip360-p2mr-v0.13-heretical.patch && \
+    git -C /src/inquisition apply --check /src/bitagile-inquisition/patches/0002-bitagile-ffi-lifecycle-vcu.patch && \
+    git -C /src/inquisition apply /src/bitagile-inquisition/patches/0002-bitagile-ffi-lifecycle-vcu.patch && \
+    git -C /src/inquisition apply --check /src/bitagile-inquisition/patches/0003-bitagile-signet-runtime-params.patch && \
+    git -C /src/inquisition apply /src/bitagile-inquisition/patches/0003-bitagile-signet-runtime-params.patch
+
+RUN cmake -S /src/inquisition -B /src/inquisition/build -G Ninja \
+      -DCMAKE_BUILD_TYPE=Release \
+      -DBUILD_GUI=OFF \
+      -DBUILD_TESTS=OFF \
+      -DBUILD_BENCH=OFF \
+      -DENABLE_WALLET=ON \
+      -DWITH_SQLITE=ON \
+      -DBITAGILE_PREBUILT_LIB=/out/libbitagile_verify.a \
+      -DBITAGILE_INCLUDE_DIR=/src/inquisition/src/script/bitagile && \
+    cmake --build /src/inquisition/build -j"$(nproc)" --target bitcoind bitcoin-cli bitcoin-tx bitcoin-util && \
+    cp /src/inquisition/build/bin/bitcoind /out/ && \
+    cp /src/inquisition/build/bin/bitcoin-cli /out/ && \
+    cp /src/inquisition/build/bin/bitcoin-tx /out/ && \
+    cp /src/inquisition/build/bin/bitcoin-util /out/ && \
+    cp /src/inquisition/contrib/signet/miner /out/signet-miner && \
+    chmod +x /out/signet-miner && \
+    (cd /out && sha256sum libbitagile_verify.a bitcoind bitcoin-cli bitcoin-tx bitcoin-util signet-miner > SHA256SUMS)
+
+# ------------------------------------------------------------------------------
+# Stage 3: Minimal Non-Root Signet Runtime Image
+# ------------------------------------------------------------------------------
+FROM debian:${DEBIAN_SNAPSHOT_TAG} AS signet-runtime
+
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates \
+      libevent-2.1-7 \
+      libevent-pthreads-2.1-7 \
+      libsqlite3-0 \
+      python3 \
+    && rm -rf /var/lib/apt/lists/* && \
+    useradd -m -u 10001 -s /bin/bash bitagile
+
+COPY --from=inquisition-builder /out/bitcoind /usr/local/bin/bitcoind
+COPY --from=inquisition-builder /out/bitcoin-cli /usr/local/bin/bitcoin-cli
+COPY --from=inquisition-builder /out/bitcoin-tx /usr/local/bin/bitcoin-tx
+COPY --from=inquisition-builder /out/bitcoin-util /usr/local/bin/bitcoin-util
+COPY --from=inquisition-builder /out/signet-miner /usr/local/bin/signet-miner
+COPY --from=inquisition-builder /out/SHA256SUMS /opt/bitagile/SHA256SUMS
+
+USER bitagile
+WORKDIR /home/bitagile
+EXPOSE 38332 38333
+
+ENTRYPOINT ["bitcoind", "-signet"]
