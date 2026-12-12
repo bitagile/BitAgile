@@ -1,0 +1,3 @@
+{"file": "docs/specs/02-lifecycle-circuit-breaker.md", "reason": "Verify height and canary fast-track S0/S1/S2 transitions and reorg safety"}
+{"file": "docs/specs/04-mvp-engineering-spec.md", "reason": "Verify ASan/UBSan cleanliness and recorded libbitagile_verify.a SHA-256"}
+{"file": ".trellis/tasks/12-13-s4a-signet-runtime-packaging/prd.md", "reason": "Acceptance criteria and allowed-path check"}

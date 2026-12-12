@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Recorded artifact hashes, 2D WU+VCU accounting, and secret hygiene"}
+{"file": ".trellis/spec/backend/database-guidelines.md", "reason": "Forbidden plaintext mnemonic/seed storage and WAL counter rollback rules"}
+{"file": "docs/specs/01-bip-agile-p2mr-and-hd-wallet.md", "reason": "3-leaf P2MR tree geometry, witness sizes, and BIP-AgileHD paths"}
+{"file": "docs/specs/02-lifecycle-circuit-breaker.md", "reason": "S0/S1/S2 transitions, S1 drain-only output rule, and 80,000 VCU cap"}
+{"file": "docs/specs/04-mvp-engineering-spec.md", "reason": "Sprint 4 chaos drill requirements and reproducible artifact hashing"}

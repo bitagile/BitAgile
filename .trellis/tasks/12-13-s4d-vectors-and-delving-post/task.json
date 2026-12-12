@@ -1,0 +1,31 @@
+{
+  "id": "s4d-vectors-and-delving-post",
+  "name": "s4d-vectors-and-delving-post",
+  "title": "Sprint 4 prime D: Signet Three-Break Cross-Implementation Vectors, Delving Walkthrough Draft, and Bilingual Pool Briefings",
+  "description": "Freeze tests/vectors/signet_three_break_repro.json, draft docs/outreach/delving-signet-demo-post.md with reproducible steps, and author bilingual EN/ZH mining-pool briefings for owner review.",
+  "status": "planning",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P1",
+  "creator": "isaac.liu",
+  "assignee": "isaac.liu",
+  "createdAt": "2026-12-13",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": "12-13-sprint4-public-signet-demo",
+  "relatedFiles": [
+    "docs/roadmap.md",
+    "docs/credibility-plan.md",
+    "docs/influence-plan.md",
+    "docs/outreach/delving-design-note.md"
+  ],
+  "notes": "Drafts are committed in-repo for project-owner review only; never post externally without explicit owner action.",
+  "meta": {}
+}
