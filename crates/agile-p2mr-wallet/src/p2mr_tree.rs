@@ -1,5 +1,17 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::float_arithmetic)]
 
+//! Witness v2 `Pay-to-Merkle-Root (P2MR)` script tree, control block, and `Bech32m` codec.
+//!
+//! # Mainnet Pre-Activation Warning
+//!
+//! Witness v2 `P2MR` (`bc1z...`) outputs **MUST NOT** be created or funded on Bitcoin
+//! mainnet before BIP-360 activates on mainnet (and, for BitAgile `0xc2`/`0xc4` leaves,
+//! before the BitAgile soft fork activates). Use `regtest` or `signet` only (Spec 01 §1).
+
+#[path = "profile.rs"]
+pub mod profile;
+pub use profile::P2mrProfile;
+
 use std::collections::HashSet;
 
 use agile_primitives::{
@@ -69,10 +81,10 @@ pub fn encode_compact_size(len: usize) -> ([u8; 9], usize) {
 }
 
 /// Computes the BIP-360 leaf hash:
-/// `TaggedHash("TapLeaf", leaf_version || compact_size(len(script)) || script)`.
+/// `TaggedHash("TapLeaf", (leaf_version & 0xfe) || compact_size(len(script)) || script)`.
 #[must_use]
 pub fn tapleaf_hash(leaf_version: u8, script: &[u8]) -> [u8; 32] {
-    let ver = [leaf_version];
+    let ver = [leaf_version & 0xfe];
     let (cs_buf, cs_len) = encode_compact_size(script.len());
     let cs_slice = cs_buf.get(..cs_len).unwrap_or(&[]);
     tagged_hash_parts(TAG_TAPLEAF, &[&ver, cs_slice, script])
@@ -86,7 +98,7 @@ pub fn tapbranch_hash(a: &[u8; 32], b: &[u8; 32]) -> [u8; 32] {
     tagged_hash_parts(TAG_TAPBRANCH, &[left, right])
 }
 
-/// A single validated script leaf inside a BitAgile Witness v2 `P2MR` tree.
+/// A single validated script leaf inside a Witness v2 `P2MR` tree.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AgileLeaf {
     /// Even leaf version (`0xc0`, `0xc2`, or `0xc4`).
@@ -95,7 +107,8 @@ pub struct AgileLeaf {
     pub alg_tag: u8,
     /// Cryptographic hardness assumption provided by this leaf.
     pub assumption: HardnessAssumption,
-    /// Serialized leaf script (`34 B` for `0xc0`, `36 B` for `0xc2`/`0xc4`).
+    /// Serialized leaf script (`34 B` for standard `0xc0` Schnorr, `36 B` for `0xc2`/`0xc4`,
+    /// or arbitrary non-empty tapscript bytes under [`P2mrProfile::Bip360Plain`]).
     pub script: Vec<u8>,
     /// Precomputed BIP-360 `TapLeaf` hash.
     pub leaf_hash: [u8; 32],
@@ -124,6 +137,26 @@ impl AgileLeaf {
             script,
             leaf_hash,
             estimated_witness_bytes: suite.estimated_witness_bytes(),
+        })
+    }
+
+    /// Constructs a general BIP-342 `0xc0` tapscript leaf from arbitrary non-empty script bytes
+    /// (for use with [`P2mrProfile::Bip360Plain`] or custom `0xc0` tapscript contracts).
+    pub fn new_tapscript_0xc0(script: Vec<u8>) -> Result<Self, AgileWalletError> {
+        if script.is_empty() {
+            return Err(AgileWalletError::MalformedLeafScript(
+                "BIP-360 tapscript leaf script must not be empty",
+            ));
+        }
+        let leaf_hash = tapleaf_hash(LEAF_VERSION_CLASSICAL, &script);
+        let estimated_witness_bytes = SchnorrSecp256k1Suite.estimated_witness_bytes();
+        Ok(Self {
+            leaf_version: LEAF_VERSION_CLASSICAL,
+            alg_tag: SchnorrSecp256k1Suite::ALG_TAG,
+            assumption: HardnessAssumption::EllipticCurveDlp,
+            script,
+            leaf_hash,
+            estimated_witness_bytes,
         })
     }
 
@@ -197,6 +230,37 @@ fn validate_supported_agile_leaf_version(leaf_version: u8) -> Result<(), AgileWa
     }
 }
 
+fn validate_leaf_for_profile(
+    profile: P2mrProfile,
+    leaf_version: u8,
+) -> Result<(), AgileWalletError> {
+    if (leaf_version & 0x01) != 0 || leaf_version == LEAF_VERSION_RESERVED_STARK {
+        return Err(AgileWalletError::UnsupportedLeafVersion(leaf_version));
+    }
+    match profile {
+        P2mrProfile::BitAgile => match leaf_version {
+            LEAF_VERSION_CLASSICAL | LEAF_VERSION_LATTICE | LEAF_VERSION_HASH => Ok(()),
+            _ => Err(AgileWalletError::UnsupportedLeafVersion(leaf_version)),
+        },
+        P2mrProfile::Bip360Plain => {
+            if leaf_version == LEAF_VERSION_CLASSICAL {
+                Ok(())
+            } else {
+                Err(AgileWalletError::UnsupportedLeafVersion(leaf_version))
+            }
+        }
+    }
+}
+
+/// Explicit binary script-tree topology node for exact BIP-360 tree layouts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum P2mrTreeNode {
+    /// A single script leaf.
+    Leaf(AgileLeaf),
+    /// Binary internal branch combining left and right subtrees.
+    Branch(Box<P2mrTreeNode>, Box<P2mrTreeNode>),
+}
+
 /// BIP-360 compact control block (`[leaf_version | 0x01] || sibling_hashes[0..m]`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CompactControlBlock {
@@ -244,7 +308,7 @@ impl CompactControlBlock {
     /// Parses and validates a BIP-360 compact control block from wire bytes.
     ///
     /// Enforces:
-    /// 1. `len == 1 + 32 * m` with `1 <= m <= 128` (depth-0 single-leaf trees are rejected).
+    /// 1. `len == 1 + 32 * m` with `1 <= m <= 128` (depth-0 single-leaf trees are rejected by policy).
     /// 2. `c[0] & 0x01 == 0x01` (BIP-360 parity bit MUST be 1).
     /// 3. `leaf_version != 0xc6` (reserved in v1 per ADR 0001).
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, AgileWalletError> {
@@ -329,14 +393,26 @@ pub struct CompiledP2mrLeaf {
     pub control_block: CompactControlBlock,
 }
 
-/// Constructed Witness v2 `P2MR` Merkle tree satisfying BitAgile Invariant I2 (`>= 2` orthogonal assumptions).
+/// Constructed Witness v2 `P2MR` Merkle tree validated against a [`P2mrProfile`].
+///
+/// # Mainnet Pre-Activation Warning
+///
+/// Do **not** fund mainnet `bc1z...` `P2MR` outputs before BIP-360 activates on mainnet
+/// (Spec 01 §1).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct P2mrTree {
+    profile: P2mrProfile,
     merkle_root: [u8; 32],
     leaves: Vec<CompiledP2mrLeaf>,
 }
 
 impl P2mrTree {
+    /// Returns the [`P2mrProfile`] under which this tree was validated.
+    #[must_use]
+    pub const fn profile(&self) -> P2mrProfile {
+        self.profile
+    }
+
     /// Returns the 32-byte Witness v2 `P2MR` Merkle root `M`.
     #[must_use]
     pub const fn merkle_root(&self) -> &[u8; 32] {
@@ -358,20 +434,31 @@ impl P2mrTree {
     }
 
     /// Returns the 34-byte Witness v2 `ScriptPubKey`: `0x52 0x20 <32-byte Merkle root M>`.
+    ///
+    /// **Warning:** Do not broadcast mainnet `P2MR` outputs before BIP-360 activates (Spec 01 §1).
     #[must_use]
     pub fn script_pubkey(&self) -> [u8; 34] {
         encode_p2mr_script_pubkey(&self.merkle_root)
     }
 
     /// Encodes the Witness v2 BIP-350 `Bech32m` address (`bc1z...`, `tb1z...`, `bcrt1z...`).
+    ///
+    /// **Warning:** Mainnet `bc1z...` addresses are anyone-can-spend until BIP-360 activates
+    /// on mainnet; use `Signet` or `Regtest` only prior to activation (Spec 01 §1).
     pub fn to_address(&self, network: AgileNetwork) -> Result<String, AgileWalletError> {
         encode_p2mr_address(network, &self.merkle_root)
     }
 }
 
-/// Builder for Witness v2 `P2MR` trees enforcing `m >= 1` and `>= 2` distinct [`HardnessAssumption`]s.
+/// Builder for Witness v2 `P2MR` trees parameterized by [`P2mrProfile`] (default [`P2mrProfile::BitAgile`]).
+///
+/// # Mainnet Pre-Activation Warning
+///
+/// Do **not** create or fund mainnet `P2MR` outputs under either profile before BIP-360
+/// activates on mainnet (Spec 01 §1).
 #[derive(Debug, Default, Clone)]
 pub struct P2mrTreeBuilder {
+    profile: P2mrProfile,
     leaves: Vec<AgileLeaf>,
 }
 
@@ -385,22 +472,46 @@ struct HuffmanNode {
 }
 
 impl P2mrTreeBuilder {
-    /// Creates an empty `P2MR` tree builder.
+    /// Creates an empty `P2MR` tree builder using the default [`P2mrProfile::BitAgile`] profile.
     #[must_use]
     pub fn new() -> Self {
-        Self::default()
+        Self {
+            profile: P2mrProfile::BitAgile,
+            leaves: Vec::new(),
+        }
     }
 
-    /// Appends a validated [`AgileLeaf`] to the builder.
-    pub fn add_leaf(mut self, leaf: AgileLeaf) -> Result<Self, AgileWalletError> {
-        if leaf.leaf_version == LEAF_VERSION_RESERVED_STARK || (leaf.leaf_version & 0x01) != 0 {
-            return Err(AgileWalletError::UnsupportedLeafVersion(leaf.leaf_version));
+    /// Creates an empty `P2MR` tree builder with an explicit [`P2mrProfile`].
+    ///
+    /// - [`P2mrProfile::BitAgile`]: requires `>= 2` leaves (`m >= 1`) across `>= 2` orthogonal
+    ///   [`HardnessAssumption`]s; permits `0xc0`, `0xc2`, `0xc4`.
+    /// - [`P2mrProfile::Bip360Plain`]: permits **only** `0xc0` tapscript leaves, skips the
+    ///   orthogonality requirement, and still requires `>= 2` leaves (`m >= 1`).
+    ///
+    /// **Warning:** Do not create mainnet `P2MR` outputs before BIP-360 activates (Spec 01 §1).
+    #[must_use]
+    pub const fn with_profile(profile: P2mrProfile) -> Self {
+        Self {
+            profile,
+            leaves: Vec::new(),
         }
+    }
+
+    /// Returns the active [`P2mrProfile`] configured on this builder.
+    #[must_use]
+    pub const fn profile(&self) -> P2mrProfile {
+        self.profile
+    }
+
+    /// Appends a validated [`AgileLeaf`] to the builder, enforcing the active [`P2mrProfile`]'s
+    /// allowed leaf-version rules immediately.
+    pub fn add_leaf(mut self, leaf: AgileLeaf) -> Result<Self, AgileWalletError> {
+        validate_leaf_for_profile(self.profile, leaf.leaf_version)?;
         self.leaves.push(leaf);
         Ok(self)
     }
 
-    /// Builds the canonical Spec 01 §3.3 three-leaf Huffman tree:
+    /// Builds the canonical Spec 01 §3.3 three-leaf Huffman tree under [`P2mrProfile::BitAgile`]:
     /// - `0xc0` Schnorr at depth 1 (`33 B` control block)
     /// - `0xc2` lattice and `0xc4` hash-only paired under `B1` at depth 2 (`65 B` control block)
     pub fn build_default_three_leaf(
@@ -419,19 +530,63 @@ impl P2mrTreeBuilder {
             .build()
     }
 
-    /// Compiles the added leaves into a Huffman-arranged [`P2mrTree`].
-    ///
-    /// Rejects trees with fewer than 2 leaves (preventing `m = 0` anyone-can-spend trees)
-    /// or fewer than 2 distinct [`HardnessAssumption`] values (`InsufficientOrthogonality`).
-    pub fn build(self) -> Result<P2mrTree, AgileWalletError> {
-        if self.leaves.len() < 2 {
-            return Err(AgileWalletError::InsufficientOrthogonality);
+    /// Compiles an explicit binary [`P2mrTreeNode`] topology under `profile`, preserving exact
+    /// caller-specified branch structure and leaf declaration order while enforcing `1 <= m <= 128`,
+    /// profile leaf-version rules, and (for [`P2mrProfile::BitAgile`]) `>= 2` orthogonal assumptions.
+    pub fn build_explicit_tree(
+        profile: P2mrProfile,
+        root: P2mrTreeNode,
+    ) -> Result<P2mrTree, AgileWalletError> {
+        if matches!(root, P2mrTreeNode::Leaf(_)) {
+            return match profile {
+                P2mrProfile::BitAgile => Err(AgileWalletError::InsufficientOrthogonality),
+                P2mrProfile::Bip360Plain => Err(AgileWalletError::MalformedControlBlock(
+                    "depth-0 single-leaf P2MR trees are refused by wallet policy (m >= 1 required)",
+                )),
+            };
         }
 
-        let distinct_assumptions: HashSet<HardnessAssumption> =
-            self.leaves.iter().map(|l| l.assumption).collect();
-        if distinct_assumptions.len() < 2 {
-            return Err(AgileWalletError::InsufficientOrthogonality);
+        let (merkle_root, compiled) = compile_explicit_node(profile, &root, 0)?;
+
+        if profile == P2mrProfile::BitAgile {
+            let distinct_assumptions: HashSet<HardnessAssumption> =
+                compiled.iter().map(|c| c.leaf.assumption).collect();
+            if distinct_assumptions.len() < 2 {
+                return Err(AgileWalletError::InsufficientOrthogonality);
+            }
+        }
+
+        Ok(P2mrTree {
+            profile,
+            merkle_root,
+            leaves: compiled,
+        })
+    }
+
+    /// Compiles the added leaves into a Huffman-arranged [`P2mrTree`].
+    ///
+    /// Rejects trees with fewer than 2 leaves (preventing `m = 0` trees under both profiles)
+    /// and, under [`P2mrProfile::BitAgile`], fewer than 2 distinct [`HardnessAssumption`] values.
+    pub fn build(self) -> Result<P2mrTree, AgileWalletError> {
+        if self.leaves.len() < 2 {
+            return match self.profile {
+                P2mrProfile::BitAgile => Err(AgileWalletError::InsufficientOrthogonality),
+                P2mrProfile::Bip360Plain => Err(AgileWalletError::MalformedControlBlock(
+                    "depth-0 single-leaf P2MR trees are refused by wallet policy (m >= 1 required)",
+                )),
+            };
+        }
+
+        for leaf in &self.leaves {
+            validate_leaf_for_profile(self.profile, leaf.leaf_version)?;
+        }
+
+        if self.profile == P2mrProfile::BitAgile {
+            let distinct_assumptions: HashSet<HardnessAssumption> =
+                self.leaves.iter().map(|l| l.assumption).collect();
+            if distinct_assumptions.len() < 2 {
+                return Err(AgileWalletError::InsufficientOrthogonality);
+            }
         }
 
         let n = self.leaves.len();
@@ -502,13 +657,62 @@ impl P2mrTreeBuilder {
         }
 
         Ok(P2mrTree {
+            profile: self.profile,
             merkle_root: root_node.hash,
             leaves: compiled,
         })
     }
 }
 
+fn compile_explicit_node(
+    profile: P2mrProfile,
+    node: &P2mrTreeNode,
+    depth: usize,
+) -> Result<([u8; 32], Vec<CompiledP2mrLeaf>), AgileWalletError> {
+    if depth > MAX_MERKLE_DEPTH {
+        return Err(AgileWalletError::MerkleDepthExceeded);
+    }
+    match node {
+        P2mrTreeNode::Leaf(leaf) => {
+            validate_leaf_for_profile(profile, leaf.leaf_version)?;
+            // At leaf level (always depth >= 1 because root Leaf is rejected above),
+            // initialize an empty sibling path; enclosing branches append siblings bottom-up.
+            let placeholder = CompiledP2mrLeaf {
+                leaf: leaf.clone(),
+                control_block: CompactControlBlock {
+                    leaf_version: leaf.leaf_version,
+                    merkle_path: Vec::with_capacity(depth),
+                },
+            };
+            Ok((leaf.leaf_hash, vec![placeholder]))
+        }
+        P2mrTreeNode::Branch(left, right) => {
+            let next_depth = depth
+                .checked_add(1)
+                .ok_or(AgileWalletError::MerkleDepthExceeded)?;
+            if next_depth > MAX_MERKLE_DEPTH {
+                return Err(AgileWalletError::MerkleDepthExceeded);
+            }
+            let (left_hash, mut left_leaves) = compile_explicit_node(profile, left, next_depth)?;
+            let (right_hash, mut right_leaves) = compile_explicit_node(profile, right, next_depth)?;
+
+            for entry in &mut left_leaves {
+                entry.control_block.merkle_path.push(right_hash);
+            }
+            for entry in &mut right_leaves {
+                entry.control_block.merkle_path.push(left_hash);
+            }
+
+            left_leaves.extend(right_leaves);
+            let branch_hash = tapbranch_hash(&left_hash, &right_hash);
+            Ok((branch_hash, left_leaves))
+        }
+    }
+}
+
 /// Encodes a 32-byte `P2MR` Merkle root into a 34-byte Witness v2 `ScriptPubKey` (`0x52 0x20 <M>`).
+///
+/// **Warning:** Do not create or fund mainnet `P2MR` outputs before BIP-360 activates (Spec 01 §1).
 #[must_use]
 pub fn encode_p2mr_script_pubkey(merkle_root: &[u8; 32]) -> [u8; 34] {
     let mut spk = [0u8; 34];
@@ -542,6 +746,9 @@ pub fn decode_p2mr_script_pubkey(spk: &[u8]) -> Result<[u8; 32], AgileWalletErro
 
 /// Encodes a 32-byte `P2MR` Merkle root as a BIP-350 Witness v2 `Bech32m` address
 /// (`bc1z...` on Mainnet, `tb1z...` on Testnet/Signet, `bcrt1z...` on Regtest).
+///
+/// **Warning:** Mainnet `bc1z...` outputs are anyone-can-spend until BIP-360 activates on
+/// mainnet; use `Signet` or `Regtest` only prior to consensus activation (Spec 01 §1).
 pub fn encode_p2mr_address(
     network: AgileNetwork,
     merkle_root: &[u8; 32],
