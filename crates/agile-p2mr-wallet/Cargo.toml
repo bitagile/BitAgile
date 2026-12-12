@@ -4,17 +4,26 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "BIP-AgileHD all-hardened key derivation and Witness v2 P2MR Merkle codec for BitAgile"
+description = "BIP-AgileHD derivation, Witness v2 P2MR Merkle codec, WAL counter store, and S0/S1/S2 failover router"
+
+[features]
+default = []
+test-mock-stateful = []
 
 [dependencies]
 agile-primitives.workspace = true
 bech32.workspace = true
+hex.workspace = true
 hmac.workspace = true
 secp256k1.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 sha2.workspace = true
 subtle.workspace = true
 thiserror.workspace = true
+tracing.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
-hex.workspace = true
+agile-p2mr-wallet = { path = ".", features = ["test-mock-stateful"] }
+tempfile.workspace = true

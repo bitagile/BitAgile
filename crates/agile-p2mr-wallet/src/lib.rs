@@ -1,14 +1,31 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::float_arithmetic)]
 
-//! `agile-p2mr-wallet`: `BIP-AgileHD` all-hardened multi-suite key derivation
-//! and Witness v2 `Pay-to-Merkle-Root (P2MR)` tree builder & verifier.
+//! `agile-p2mr-wallet`: `BIP-AgileHD` all-hardened multi-suite key derivation,
+//! Witness v2 `Pay-to-Merkle-Root (P2MR)` tree builder & verifier, atomic WAL
+//! counter anti-rollback store, and `S0/S1/S2` lifecycle failover router.
 
+pub mod counter_store;
 pub mod error;
+pub mod failover_router;
 pub mod hd_derivation;
 pub mod p2mr_tree;
 
+#[cfg(any(test, feature = "test-mock-stateful"))]
+pub use counter_store::MockStatefulSigner;
+pub use counter_store::{
+    AtomicCounterStore, CounterLease, DeviceSlotConfig, StorageAuthKey, MAX_DEVICE_SLOT_ID,
+};
+
 pub use error::AgileWalletError;
+#[cfg(any(test, feature = "test-mock-stateful"))]
+pub use failover_router::StatefulOrFallbackOutcome;
+pub use failover_router::{
+    validate_spend_transaction_policy, verify_agile_transaction, AgileTxInput, FailoverSelector,
+    OutputScriptKind, S1DrainRequirement, SelectedSpendLeaf, SpendPackage, SuiteHealthPolicy,
+    TxOutputScript, TxVerificationReport, MAX_BLOCK_VCU, OP_RETURN,
+};
+
 pub use hd_derivation::{
     derive_address_bundle, harden_index, mnemonic_to_bip39_seed, AddressKeyBundle,
     AgileDerivationPath, AgileNetwork, DerivedHardenedNode, KeyRole, MasterExtendedSeed,

@@ -4,7 +4,8 @@ use thiserror::Error;
 /// Typed error domain for `agile-p2mr-wallet`.
 ///
 /// Covers `BIP-AgileHD` derivation, Witness v2 `P2MR` Merkle construction and
-/// verification, Bech32m address encoding, and lifecycle circuit-breaker guards.
+/// verification, Bech32m address encoding, stateful counter WAL anti-rollback
+/// checks, and `S0/S1/S2` lifecycle circuit-breaker guards.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum AgileWalletError {
     /// Non-hardened BIP-32 child index (`< 0x8000_0000`) was requested.
@@ -75,11 +76,15 @@ pub enum AgileWalletError {
     #[error("S1 isolated spend requires all outputs to target upgraded P2MR scripts")]
     InvalidS1DrainOutput,
 
-    /// Stateful hash counter rollback or corrupted generation lock detected.
+    /// Transaction Verification Cost Units exceeded the per-block ceiling (`80,000 VCU`).
+    #[error("transaction VCU {total_vcu} exceeds block ceiling {max_vcu}")]
+    VcuBudgetExceeded { total_vcu: u32, max_vcu: u32 },
+
+    /// Stateful hash counter rollback, corruption, or tainted key detected.
     #[error("stateful hash counter rollback or corrupted generation lock detected")]
     CounterRollbackDetected,
 
-    /// Stateful counter persistence I/O failure.
+    /// Stateful counter persistence I/O or configuration failure.
     #[error("stateful counter persistence failure: {0}")]
     CounterPersistenceFailure(String),
 
