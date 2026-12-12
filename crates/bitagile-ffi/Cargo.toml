@@ -1,0 +1,22 @@
+[package]
+name = "bitagile-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Panic-proof C-FFI static verifier library (libbitagile_verify.a) bridging BitAgile P2MR consensus rules to Bitcoin Inquisition 29.x"
+
+[lib]
+name = "bitagile_verify"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+agile-p2mr-wallet.workspace = true
+agile-primitives.workspace = true
+subtle.workspace = true
+
+[dev-dependencies]
+hex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true

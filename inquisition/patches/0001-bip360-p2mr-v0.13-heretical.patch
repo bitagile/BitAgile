@@ -1,0 +1,161 @@
+From adef5d250f6e9ab92677d907ec2a35398544d786 Mon Sep 17 00:00:00 2001
+From: "isaac.liu" <tearsofphoenix@icloud.com>
+Date: Sat, 12 Dec 2026 23:36:55 +0800
+Subject: [PATCH 1/2] bip360: add Heretical Deployment for Witness v2 P2MR
+ (v0.13.0)
+
+Signed-off-by: isaac.liu <tearsofphoenix@icloud.com>
+---
+ src/binana/p2mr.json       |  6 ++++
+ src/policy/policy.cpp      | 24 +++++++++++++
+ src/script/interpreter.cpp | 72 +++++++++++++++++++++++++++++++++++++-
+ 3 files changed, 101 insertions(+), 1 deletion(-)
+ create mode 100644 src/binana/p2mr.json
+
+diff --git a/src/binana/p2mr.json b/src/binana/p2mr.json
+new file mode 100644
+index 0000000..1918f91
+--- /dev/null
++++ b/src/binana/p2mr.json
+@@ -0,0 +1,6 @@
++{
++    "binana": [2024, 360, 0],
++    "deployment": "P2MR",
++    "scriptverify": true,
++    "scriptverify_discourage": true
++}
+diff --git a/src/policy/policy.cpp b/src/policy/policy.cpp
+index fdf749b..a43f449 100644
+--- a/src/policy/policy.cpp
++++ b/src/policy/policy.cpp
+@@ -306,6 +306,30 @@ bool IsWitnessStandard(const CTransaction& tx, const CCoinsViewCache& mapInputs)
+                 return false;
+             }
+         }
++
++        // Check policy limits for BIP-360 Witness v2 P2MR spends:
++        // - No annexes
++        // - At least 2 witness elements [script, control_block] with parity bit (c[0] & 1) == 1
++        // - MAX_STANDARD_TAPSCRIPT_STACK_ITEM_SIZE limit for 0xc0 Tapscript stack items
++        if (witnessversion == 2 && witnessprogram.size() == 32 && !p2sh) {
++            Span stack{tx.vin[i].scriptWitness.stack};
++            if (stack.size() >= 2 && !stack.back().empty() && stack.back()[0] == ANNEX_TAG) {
++                return false;
++            }
++            if (stack.size() < 2) {
++                return false;
++            }
++            const auto& control_block = SpanPopBack(stack);
++            SpanPopBack(stack); // Pop leaf script
++            if (control_block.empty() || (control_block[0] & 1) != 1) {
++                return false;
++            }
++            if ((control_block[0] & TAPROOT_LEAF_MASK) == TAPROOT_LEAF_TAPSCRIPT) {
++                for (const auto& item : stack) {
++                    if (item.size() > MAX_STANDARD_TAPSCRIPT_STACK_ITEM_SIZE) return false;
++                }
++            }
++        }
+     }
+     return true;
+ }
+diff --git a/src/script/interpreter.cpp b/src/script/interpreter.cpp
+index be2eafc..bfdc57f 100644
+--- a/src/script/interpreter.cpp
++++ b/src/script/interpreter.cpp
+@@ -1657,7 +1657,7 @@ void PrecomputedTransactionData::Init(const T& txTo, std::vector<CTxOut>&& spent
+     for (size_t inpos = 0; inpos < txTo.vin.size() && !(uses_bip143_segwit && uses_bip341_taproot); ++inpos) {
+         if (!txTo.vin[inpos].scriptWitness.IsNull()) {
+             if (m_spent_outputs_ready && m_spent_outputs[inpos].scriptPubKey.size() == 2 + WITNESS_V1_TAPROOT_SIZE &&
+-                m_spent_outputs[inpos].scriptPubKey[0] == OP_1) {
++                (m_spent_outputs[inpos].scriptPubKey[0] == OP_1 || m_spent_outputs[inpos].scriptPubKey[0] == OP_2)) {
+                 // Treat every witness-bearing spend with 34-byte scriptPubKey that starts with OP_1 as a Taproot
+                 // spend. This only works if spent_outputs was provided as well, but if it wasn't, actual validation
+                 // will fail anyway. Note that this branch may trigger for scriptPubKeys that aren't actually segwit
+@@ -2236,6 +2236,26 @@ uint256 ComputeTaprootMerkleRoot(Span<const unsigned char> control, const uint25
+     return k;
+ }
+ 
++static constexpr size_t WITNESS_V2_P2MR_SIZE = 32;
++static constexpr size_t P2MR_CONTROL_BASE_SIZE = 1;
++static constexpr size_t P2MR_CONTROL_NODE_SIZE = 32;
++static constexpr size_t P2MR_CONTROL_MAX_SIZE = P2MR_CONTROL_BASE_SIZE + P2MR_CONTROL_NODE_SIZE * TAPROOT_CONTROL_MAX_NODE_COUNT;
++
++static uint256 ComputeP2MRMerkleRoot(Span<const unsigned char> control, const uint256& tapleaf_hash)
++{
++    assert(control.size() >= P2MR_CONTROL_BASE_SIZE);
++    assert(control.size() <= P2MR_CONTROL_MAX_SIZE);
++    assert((control.size() - P2MR_CONTROL_BASE_SIZE) % P2MR_CONTROL_NODE_SIZE == 0);
++
++    const int path_len = (control.size() - P2MR_CONTROL_BASE_SIZE) / P2MR_CONTROL_NODE_SIZE;
++    uint256 k = tapleaf_hash;
++    for (int i = 0; i < path_len; ++i) {
++        Span node{Span{control}.subspan(P2MR_CONTROL_BASE_SIZE + P2MR_CONTROL_NODE_SIZE * i, P2MR_CONTROL_NODE_SIZE)};
++        k = ComputeTapbranchHash(k, node);
++    }
++    return k;
++}
++
+ static bool VerifyTaprootCommitment(const std::vector<unsigned char>& control, const std::vector<unsigned char>& program, const uint256& tapleaf_hash, std::optional<XOnlyPubKey>& internal_key)
+ {
+     assert(control.size() >= TAPROOT_CONTROL_BASE_SIZE);
+@@ -2324,6 +2344,56 @@ static bool VerifyWitnessProgram(const CScriptWitness& witness, int witversion,
+             }
+             return set_success(serror);
+         }
++    } else if (witversion == 2 && program.size() == WITNESS_V2_P2MR_SIZE && !is_p2sh) {
++        // BIP360 v0.13.0 Pay-to-Merkle-Root (P2MR): 32-byte non-P2SH witness v2 program (key-path-free script tree)
++        if (!(flags & SCRIPT_VERIFY_P2MR)) {
++            if (flags & SCRIPT_VERIFY_DISCOURAGE_P2MR) {
++                return set_error(serror, SCRIPT_ERR_DISCOURAGE_P2MR);
++            }
++            if (flags & SCRIPT_VERIFY_DISCOURAGE_UPGRADABLE_WITNESS_PROGRAM) {
++                return set_error(serror, SCRIPT_ERR_DISCOURAGE_UPGRADABLE_WITNESS_PROGRAM);
++            }
++            return set_success(serror);
++        }
++        if (stack.size() == 0) return set_error(serror, SCRIPT_ERR_WITNESS_PROGRAM_WITNESS_EMPTY);
++        if (stack.size() >= 2 && !stack.back().empty() && stack.back()[0] == ANNEX_TAG) {
++            const valtype& annex = SpanPopBack(stack);
++            execdata.m_annex_hash = (HashWriter{} << annex).GetSHA256();
++            execdata.m_annex_present = true;
++        } else {
++            execdata.m_annex_present = false;
++        }
++        execdata.m_annex_init = true;
++        if (stack.size() < 2) {
++            // P2MR has no key-path spend; after optional annex removal at least [script, control_block] must remain.
++            return set_error(serror, SCRIPT_ERR_WITNESS_PROGRAM_MISMATCH);
++        }
++        const valtype& control = SpanPopBack(stack);
++        const valtype& script = SpanPopBack(stack);
++        if (control.size() < P2MR_CONTROL_BASE_SIZE || control.size() > P2MR_CONTROL_MAX_SIZE ||
++            ((control.size() - P2MR_CONTROL_BASE_SIZE) % P2MR_CONTROL_NODE_SIZE) != 0) {
++            return set_error(serror, SCRIPT_ERR_TAPROOT_WRONG_CONTROL_SIZE);
++        }
++        if ((control[0] & 1) != 1) {
++            return set_error(serror, SCRIPT_ERR_WITNESS_PROGRAM_MISMATCH);
++        }
++        execdata.m_tapleaf_hash = ComputeTapleafHash(control[0] & TAPROOT_LEAF_MASK, script);
++        const uint256 merkle_root = ComputeP2MRMerkleRoot(control, execdata.m_tapleaf_hash);
++        if (memcmp(merkle_root.begin(), program.data(), WITNESS_V2_P2MR_SIZE) != 0) {
++            return set_error(serror, SCRIPT_ERR_WITNESS_PROGRAM_MISMATCH);
++        }
++        execdata.m_tapleaf_hash_init = true;
++        if ((control[0] & TAPROOT_LEAF_MASK) == TAPROOT_LEAF_TAPSCRIPT) {
++            // BIP-360 v0.13.0 executes leaf scripts at all valid depths 0 <= m <= 128.
++            exec_script = CScript(script.begin(), script.end());
++            execdata.m_validation_weight_left = ::GetSerializeSize(witness.stack) + VALIDATION_WEIGHT_OFFSET;
++            execdata.m_validation_weight_left_init = true;
++            return ExecuteWitnessScript(stack, exec_script, flags, SigVersion::TAPSCRIPT, checker, execdata, serror);
++        }
++        if (flags & SCRIPT_VERIFY_DISCOURAGE_UPGRADABLE_TAPROOT_VERSION) {
++            return set_error(serror, SCRIPT_ERR_DISCOURAGE_UPGRADABLE_TAPROOT_VERSION);
++        }
++        return set_success(serror);
+     } else if (!is_p2sh && CScript::IsPayToAnchor(witversion, program)) {
+         return true;
+     } else {
+-- 
+2.50.1 (Apple Git-155)
+
