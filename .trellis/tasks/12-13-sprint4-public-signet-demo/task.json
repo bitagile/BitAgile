@@ -1,0 +1,37 @@
+{
+  "id": "sprint4-public-signet-demo",
+  "name": "sprint4-public-signet-demo",
+  "title": "Sprint 4 prime: Public BitAgile Signet Three-Break Chaos Rehearsal, Benchmarks, and Reproducible Delving Kit",
+  "description": "Parent task owning Sprint 4 prime (Milestone M4) requirements, child-task map (s4a-s4d), dual-mode local/public Signet chaos drill, benchmark reports, and third-party reproduction gates across C1-C4.",
+  "status": "planning",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P0",
+  "creator": "isaac.liu",
+  "assignee": "isaac.liu",
+  "createdAt": "2026-12-13",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [
+    "12-13-s4a-signet-runtime-packaging",
+    "12-13-s4b-chaos-drill-and-benchmarks",
+    "12-13-s4c-public-signet-and-repro-kit",
+    "12-13-s4d-vectors-and-delving-post"
+  ],
+  "parent": null,
+  "relatedFiles": [
+    "docs/roadmap.md",
+    "docs/credibility-plan.md",
+    "docs/influence-plan.md",
+    "docs/specs/02-lifecycle-circuit-breaker.md",
+    "docs/specs/04-mvp-engineering-spec.md"
+  ],
+  "notes": "Milestone M4 public evidence gate. External cloud provisioning and public posting remain gated by explicit project-owner approval.",
+  "meta": {}
+}

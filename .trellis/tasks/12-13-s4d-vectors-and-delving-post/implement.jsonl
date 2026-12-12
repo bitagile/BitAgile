@@ -1,0 +1,5 @@
+{"file": "docs/credibility-plan.md", "reason": "Public commitments, W2/W5 deliverables, and review-before-promotion rules"}
+{"file": "docs/influence-plan.md", "reason": "Bilingual mining-pool briefing rules (§4) and communication prohibitions (§7)"}
+{"file": "docs/outreach/delving-design-note.md", "reason": "Baseline technical voice, terminology, and framing for Delving Bitcoin"}
+{"file": "docs/specs/02-lifecycle-circuit-breaker.md", "reason": "Normative S0/S1/S2, exposed-output freeze exception, and 80,000 VCU figures"}
+{"file": ".trellis/spec/backend/database-guidelines.md", "reason": "Zero plaintext private keys or mnemonics in vector files"}

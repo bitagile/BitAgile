@@ -1,0 +1,4 @@
+{"file": "docs/roadmap.md", "reason": "Sprint 4 prime third-party reproducibility requirement and public Signet fallback"}
+{"file": "docs/credibility-plan.md", "reason": "W2 reproducible evidence and M4 public demo exit criteria"}
+{"file": "docs/specs/04-mvp-engineering-spec.md", "reason": "Pinned container reproducibility and artifact hash recording"}
+{"file": ".trellis/tasks/12-13-sprint4-public-signet-demo/design.md", "reason": "End-to-end Signet topology and s4a/s4b integration hooks"}
