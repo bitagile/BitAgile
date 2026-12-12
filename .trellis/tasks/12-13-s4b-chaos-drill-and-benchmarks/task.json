@@ -1,0 +1,31 @@
+{
+  "id": "s4b-chaos-drill-and-benchmarks",
+  "name": "s4b-chaos-drill-and-benchmarks",
+  "title": "Sprint 4 prime B: bitagile-demo-cli, Three-Break Chaos Rehearsal (sim_algo_compromise.py), and Benchmark Exporter",
+  "description": "Add deterministic bitagile-demo-cli transaction/witness helper and tests/sim_algo_compromise.py dual-mode Signet chaos runner exporting Markdown/CSV/JSON WU, VCU, and TPS benchmarks.",
+  "status": "planning",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P0",
+  "creator": "isaac.liu",
+  "assignee": "isaac.liu",
+  "createdAt": "2026-12-13",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "feat/r3-inquisition-deployment",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": "12-13-sprint4-public-signet-demo",
+  "relatedFiles": [
+    "crates/agile-p2mr-wallet/src/lib.rs",
+    "crates/agile-p2mr-wallet/src/failover_router.rs",
+    "docs/specs/02-lifecycle-circuit-breaker.md",
+    "docs/specs/04-mvp-engineering-spec.md"
+  ],
+  "notes": "Disjoint from inquisition/** so s4b can be developed in parallel with s4a.",
+  "meta": {}
+}
