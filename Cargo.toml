@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/agile-primitives",
     "crates/agile-p2mr-wallet",
+    "crates/bitagile-ffi",
 ]
 exclude = [
     "research",
@@ -16,6 +17,7 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/bitagile/BitAgile"
 
 [workspace.dependencies]
+agile-p2mr-wallet = { path = "crates/agile-p2mr-wallet" }
 agile-primitives = { path = "crates/agile-primitives" }
 bech32 = "0.11"
 fips204 = { version = "0.4", default-features = false, features = ["ml-dsa-44"] }
