@@ -1,0 +1,33 @@
+{
+  "id": "12-13-perf-aarch64-sha2-hw-accel",
+  "name": "perf-aarch64-sha2-hw-accel",
+  "title": "Enable ARMv8 +sha2 hardware acceleration on aarch64 and dual-arch reproducible verifier CI",
+  "description": "Activate target-scoped sha2/asm-aarch64 hardware acceleration for SLH-DSA-SHA2-128s (4.46x p95 speedup on Apple M4 Pro: 523.96 us -> 117.46 us / 24 VCU) and enforce bit-for-bit libbitagile_verify.a reproducibility across both Linux x86_64 and macOS aarch64.",
+  "status": "done",
+  "dev_type": "backend",
+  "scope": "crates/agile-primitives, .github/workflows, docs/benchmarks",
+  "priority": "P1",
+  "creator": "isaac.liu",
+  "assignee": "isaac.liu",
+  "createdAt": "2026-12-13",
+  "completedAt": "2026-12-13",
+  "branch": "perf/aarch64-armv8-sha2-hw-accel",
+  "base_branch": "chore/consolidate-sprint1-to-sprint4-main",
+  "worktree_path": null,
+  "current_phase": 4,
+  "next_action": [],
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [
+    "crates/agile-primitives/Cargo.toml",
+    "crates/agile-primitives/src/tagged_hash.rs",
+    "crates/agile-primitives/tests/suites.rs",
+    ".github/workflows/bitagile-ci-and-vcu-bench.yml",
+    "docs/benchmarks/aarch64-sha2-hw-accel.md"
+  ],
+  "notes": "Measured 116.38 us median / 117.46 us p95 (24 VCU, 56.03 ms per 4M WU block) for 0xc4 SLH-DSA-SHA2-128s on Apple M4 Pro.",
+  "meta": {}
+}

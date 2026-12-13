@@ -25,6 +25,6 @@ pub use suite::{
     StatefulParams, SuiteLifecycleState,
 };
 pub use tagged_hash::{
-    compute_pk_commitment, derive_keygen_seed, tagged_hash, tagged_hash_parts,
+    compute_pk_commitment, derive_keygen_seed, sha256_backend_info, tagged_hash, tagged_hash_parts,
     KEYGEN_DOMAIN_PREFIX, TAG_BITAGILE_PK, TAG_TAPBRANCH, TAG_TAPLEAF,
 };
