@@ -1,0 +1,2 @@
+{"file": "docs/adr/0001-stark-verifier-architecture.md", "reason": "Verify governance consistency with ADR 0001"}
+{"file": ".trellis/tasks/12-13-adr-0002-leaf-renumbering/prd.md", "reason": "Verify acceptance criteria and allowed paths"}
