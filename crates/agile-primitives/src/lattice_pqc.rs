@@ -6,19 +6,22 @@ use crate::error::PrimitiveError;
 use crate::suite::{
     AgileCryptoSuite, DerivedKeypair, HardnessAssumption, SecretKeyBytes, SignContext,
 };
-use crate::tagged_hash::{compute_pk_commitment, derive_keygen_seed};
+use crate::tagged_hash::{compute_pk_commitment, derive_keygen_seed, SUITE_FAMILY_ID_LATTICE};
 
-/// `0xc2` `ML-DSA-44` (FIPS 204) structured-lattice signature suite.
+/// `0xc8` `ML-DSA-44` (FIPS 204) structured-lattice signature suite (Spec 01 Draft v0.3.1 / ADR 0002).
 ///
-/// Per Spec 01 §3.2, key generation expands `leaf_entropy_32` via
-/// `SHAKE256("BitAgile-KeyGen-v1" || 0xc2 || 0x03 || leaf_entropy_32)` into a
-/// 32-byte seed `ξ` and invokes `ML-DSA.KeyGen_internal(ξ)`.
+/// Per Spec 01 v0.3.1 §3.2 (Sub-option K1), key generation expands `leaf_entropy_32` via
+/// `SHAKE256("BitAgile-KeyGen-v1" || 0x01 || 0x03 || leaf_entropy_32)` into a
+/// 32-byte seed `ξ` and invokes `ML-DSA.KeyGen_internal(ξ)`, decoupling derived keys
+/// from the wire `P2MR` `leaf_version` (`0xc8`).
 #[derive(Debug, Default, Clone, Copy)]
 pub struct MlDsa44Suite;
 
 impl MlDsa44Suite {
-    /// P2MR `leaf_version` for structured-lattice suites.
-    pub const SUITE_ID: u8 = 0xc2;
+    /// Canonical `P2MR` `leaf_version` for structured-lattice suites (`0xc8`, ADR 0002).
+    pub const SUITE_ID: u8 = 0xc8;
+    /// Immutable logical `suite_family_id` for `SHAKE256` keygen domain separation (`0x01`, ADR 0002 K1).
+    pub const SUITE_FAMILY_ID: u8 = SUITE_FAMILY_ID_LATTICE;
     /// Registry algorithm tag for `ML-DSA-44` (Spec 01 §2).
     pub const ALG_TAG: u8 = 0x03;
     /// Verification cost in VCU (Spec 02 §4).
@@ -63,7 +66,7 @@ impl AgileCryptoSuite for MlDsa44Suite {
         &self,
         leaf_entropy: &[u8; 32],
     ) -> Result<DerivedKeypair, PrimitiveError> {
-        let xi = derive_keygen_seed::<32>(Self::SUITE_ID, Self::ALG_TAG, leaf_entropy);
+        let xi = derive_keygen_seed::<32>(Self::SUITE_FAMILY_ID, Self::ALG_TAG, leaf_entropy);
         Ok(Self::keygen_from_xi(&xi))
     }
 
@@ -85,7 +88,6 @@ impl AgileCryptoSuite for MlDsa44Suite {
         let priv_key = ml_dsa_44::PrivateKey::try_from_bytes(*sk_arr).map_err(|_| {
             PrimitiveError::InvalidSecretKey("invalid ML-DSA-44 secret key encoding")
         })?;
-        // FIPS 204 deterministic signing: rnd = 0^32, empty context string.
         let sig = priv_key
             .try_sign_with_seed(&[0u8; 32], &ctx.sighash, &[])
             .map_err(|_| PrimitiveError::SigningFailed("ML-DSA-44 signing failed"))?;

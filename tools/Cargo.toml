@@ -1,0 +1,7 @@
+[workspace]
+resolver = "2"
+members = [
+    "exposure-core",
+    "exposure-scanner",
+    "exposure-pipeline",
+]

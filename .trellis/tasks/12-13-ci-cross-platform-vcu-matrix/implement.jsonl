@@ -1,0 +1,3 @@
+{"file": "docs/specs/02-lifecycle-circuit-breaker.md", "reason": "1 VCU = 5 us formula and 80,000 VCU = 400 ms block target (§4)"}
+{"file": "docs/specs/04-mvp-engineering-spec.md", "reason": "Platform-independent integer-only VCU verification (rule 4) and reproducible builds (rule 6)"}
+{"file": "inquisition/scripts/verify_asan_ubsan.sh", "reason": "Ensure CI runners prefetch locked crates before --offline ASan/UBSan script"}

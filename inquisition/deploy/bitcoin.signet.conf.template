@@ -1,0 +1,56 @@
+# BitAgile Public Signet Node Configuration Template (`bitcoin.signet.conf`)
+# Target binary: Bitcoin Inquisition 29.x (`3db09a1`) + BitAgile patches 0001..0003
+#
+# Security & Key Separation Policy:
+# - Uses filesystem `.cookie` RPC authentication exclusively (zero static rpcpassword).
+# - Seed nodes (`seed-1`, `seed-2`) and faucet RPC nodes MUST NOT hold any Signet
+#   block-signing private key. Only the isolated `signer` node wallet imports the
+#   signing key corresponding to `signetchallenge`.
+
+signet=1
+server=1
+daemon=0
+txindex=1
+
+[signet]
+# 1. Isolated P2P Network Challenge (`1-of-2 OP_CHECKMULTISIG`)
+# Generate operator challenge via:
+#   python3 inquisition/deploy/signet_challenge_gen.py --pubkey1 <PK1_HEX> --pubkey2 <PK2_HEX>
+# Local container rehearsal default (`pchMessageStart` = `6817b919` != BIP-325 `0a03cf40`):
+signetchallenge=${BITAGILE_SIGNET_CHALLENGE_HEX}
+
+# 2. BitAgile Leaf Version Profile (`0003-bitagile-signet-runtime-params.patch`)
+# - `default` (alias `bip441compat`): Spec 01 v0.3.1 `(0xc0 classical, 0xc8 lattice ML-DSA-44, 0xca hash SLH-DSA-SHA2-128s)`
+# - `legacy_v030`: `(0xc0, 0xc2, 0xc4)` transition profile for legacy v0.3.0 vector reproduction
+bitagileleafprofile=${BITAGILE_LEAF_PROFILE:-default}
+
+# 3. Height-Scheduled Suite Lifecycle (`-bitagilelifecycle=<suite>:<s1_height>:<s2_height>`)
+# Rolling demonstration schedule:
+# - Blocks 0 .. S1_H-1:   All suites S0 Active (`0xc0` Schnorr 10 VCU normal spend)
+# - Blocks S1_H .. S2_H-1: `0xc0` enters S1 Isolated Drain-Only (non-OP_RETURN outputs MUST be Witness v2 P2MR)
+# - Block S2_H+:          `0xc0` enters S2 Disabled (bare/0xc0 spends rejected; 0xc8 ML-DSA-44 15 VCU takes over)
+bitagilelifecycle=0xc0:${BITAGILE_C0_S1_HEIGHT:-100}:${BITAGILE_C0_S2_HEIGHT:-200}
+
+# S1 Drain-Only VCU surcharge (`0..1000`, added per S1 input under the 80,000 VCU block cap)
+bitagiles1surcharge=${BITAGILE_S1_VCU_SURCHARGE:-5}
+
+# 4. Witness-Triggered Canary Fast-Track (`-bitagilecanary=<suite>:<64_hex_pk_commit>:<grace_blocks>`)
+# If any mined block reveals a valid witness matching the canary's 32-byte pk_commitment at H_break,
+# nodes automatically transition `0xc8` (or `0xc2` under legacy_v030) to S2 at `H_break + grace_blocks`
+# (with automatic OnDisconnectBlock rollback on reorg), triggering seamless failover to `0xca` SLH-DSA-SHA2-128s.
+bitagilecanary=${BITAGILE_LATTICE_SUITE_HEX:-0xc8}:${BITAGILE_CANARY_PK_COMMIT_HEX}:${BITAGILE_CANARY_GRACE_BLOCKS:-12}
+
+# 5. Network & Loopback-Only RPC Hardening
+port=38333
+bind=0.0.0.0:38333
+rpcport=38332
+rpcbind=127.0.0.1
+rpcallowip=127.0.0.1
+
+# Peer Discovery (replace with operator seed endpoints on public deployment)
+# addnode=seed1.signet.bitagile.org:38333
+# addnode=seed2.signet.bitagile.org:38333
+
+maxconnections=64
+dbcache=512
+logips=0

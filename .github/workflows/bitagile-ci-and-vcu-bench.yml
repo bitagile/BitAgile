@@ -1,0 +1,175 @@
+name: BitAgile Cross-Platform Consensus, ASan & VCU Calibration CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+      - "ci/**"
+      - "perf/**"
+      - "spec/**"
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      bench_iterations:
+        description: "Timed single-core verification iterations per suite"
+        required: false
+        default: "200"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  consensus-and-vcu-matrix:
+    name: Consensus, ASan/UBSan & VCU (${{ matrix.platform_id }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform_id: x86_64-linux
+          - os: macos-15
+            platform_id: aarch64-macos
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install C++20 clang + ASan/UBSan runtime (Linux x86_64)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang llvm libclang-rt-dev
+
+      - name: Install pinned Rust 1.95.0 toolchain (rustfmt + clippy, Spec 04 §3.2 rule 6)
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.95.0"
+          components: rustfmt, clippy
+
+      - name: Prefetch locked Cargo dependencies (offline build/test gate)
+        run: cargo fetch --locked
+
+      - name: Check formatting (cargo fmt)
+        run: cargo fmt --all -- --check
+
+      - name: Lint workspace (cargo clippy -D warnings, integer-only)
+        run: cargo clippy --workspace --all-targets --all-features --locked --offline -- -D warnings
+
+      - name: Run Rust workspace unit, KAT & BIP-360 vector suites
+        run: cargo test --workspace --locked --offline
+
+      - name: Run C++20 AddressSanitizer + UndefinedBehaviorSanitizer FFI harness
+        run: bash inquisition/scripts/verify_asan_ubsan.sh
+
+      - name: Build release static verifier & demo CLI
+        run: |
+          cargo build --release --locked --offline \
+            -p bitagile-ffi \
+            -p agile-p2mr-wallet \
+            --features agile-p2mr-wallet/test-mock-stateful
+
+      - name: Run Python chaos drill & VCU parity unit suites
+        run: |
+          python3 -m unittest \
+            tests/test_sim_algo_compromise.py \
+            tests/test_ci_verify_vcu_and_vectors.py -v
+
+      - name: Capture platform consensus digests & single-core VCU timings
+        run: |
+          ITERS="${{ inputs.bench_iterations || '200' }}"
+          python3 scripts/ci_verify_vcu_and_vectors.py capture \
+            --platform-id "${{ matrix.platform_id }}" \
+            --iterations "${ITERS}" \
+            --output "artifacts/vcu-report-${{ matrix.platform_id }}.json" \
+            --markdown-output "artifacts/vcu-report-${{ matrix.platform_id }}.md"
+          cat "artifacts/vcu-report-${{ matrix.platform_id }}.md" >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Upload platform VCU & consensus report
+        uses: actions/upload-artifact@v4
+        with:
+          name: vcu-report-${{ matrix.platform_id }}
+          path: artifacts/vcu-report-${{ matrix.platform_id }}.*
+          if-no-files-found: error
+          retention-days: 30
+
+  cross-platform-vcu-parity-gate:
+    name: Cross-Platform x86_64 vs aarch64 Consensus Parity & VCU Gate
+    needs: consensus-and-vcu-matrix
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download platform VCU reports
+        uses: actions/download-artifact@v4
+        with:
+          path: downloaded-reports
+          pattern: vcu-report-*
+          merge-multiple: true
+
+      - name: Verify x86_64 vs aarch64 bit-identical consensus & emit VCU calibration table
+        run: |
+          python3 scripts/ci_verify_vcu_and_vectors.py compare \
+            --reports \
+              downloaded-reports/vcu-report-x86_64-linux.json \
+              downloaded-reports/vcu-report-aarch64-macos.json \
+            --output artifacts/cross-platform-vcu-calibration.json \
+            --markdown-output artifacts/cross-platform-vcu-calibration.md
+          cat artifacts/cross-platform-vcu-calibration.md >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Upload merged x86_64 + aarch64 VCU calibration report
+        uses: actions/upload-artifact@v4
+        with:
+          name: cross-platform-vcu-calibration
+          path: artifacts/cross-platform-vcu-calibration.*
+          if-no-files-found: error
+          retention-days: 90
+
+  reproducible-verifier-check:
+    name: Reproducible libbitagile_verify.a Build Check (${{ matrix.platform_id }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform_id: x86_64-linux
+          - os: macos-15
+            platform_id: aarch64-macos
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pinned Rust 1.95.0 toolchain (Spec 04 §3.2 rule 6)
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.95.0"
+
+      - name: Prefetch locked Cargo dependencies
+        run: cargo fetch --locked
+
+      - name: Verify bit-for-bit reproducible libbitagile_verify.a across independent target dirs
+        env:
+          SOURCE_DATE_EPOCH: "1733875200"
+          ZERO_AR_DATE: "1"
+        run: |
+          set -euo pipefail
+          for sfx in a b; do
+            TDIR="/tmp/bitagile-repro-${sfx}"
+            rm -rf "${TDIR}"
+            DET_RUST="--remap-path-prefix=${GITHUB_WORKSPACE}=/bitagile --remap-path-prefix=${HOME}/.cargo=/cargo --remap-path-prefix=${TDIR}=/target -C codegen-units=1"
+            DET_CC="-g0 -fno-ident -ffile-prefix-map=${GITHUB_WORKSPACE}=/bitagile -ffile-prefix-map=${HOME}/.cargo=/cargo -ffile-prefix-map=${TDIR}=/target"
+            CFLAGS="${DET_CC}" RUSTFLAGS="${DET_RUST}" CARGO_TARGET_DIR="${TDIR}" \
+              cargo build --release --locked --offline -p bitagile-ffi
+          done
+
+          SHA_A="$(shasum -a 256 /tmp/bitagile-repro-a/release/libbitagile_verify.a | awk '{print $1}')"
+          SHA_B="$(shasum -a 256 /tmp/bitagile-repro-b/release/libbitagile_verify.a | awk '{print $1}')"
+          echo "Build A (${{ matrix.platform_id }}) SHA-256: ${SHA_A}"
+          echo "Build B (${{ matrix.platform_id }}) SHA-256: ${SHA_B}"
+          test "${SHA_A}" = "${SHA_B}"

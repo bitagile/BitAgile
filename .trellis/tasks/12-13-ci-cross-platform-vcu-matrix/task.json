@@ -1,0 +1,31 @@
+{
+  "id": "ci-cross-platform-vcu-matrix",
+  "name": "ci-cross-platform-vcu-matrix",
+  "title": "Cross-Platform (Linux x86_64 & macOS aarch64) Consensus Parity, ASan/UBSan & VCU Calibration CI",
+  "description": "Add GitHub Actions cross-platform CI matrix (.github/workflows/bitagile-ci-and-vcu-bench.yml) and scripts/ci_verify_vcu_and_vectors.py verifying bit-identical VCU/txid/wtxid consensus parity, reproducible libbitagile_verify.a builds, and x86_64 SLH-DSA-SHA2-128s VCU calibration.",
+  "status": "done",
+  "dev_type": "infra",
+  "scope": "ci-vcu-matrix",
+  "package": null,
+  "priority": "P1",
+  "creator": "isaac.liu",
+  "assignee": "isaac.liu",
+  "createdAt": "2026-12-13",
+  "completedAt": "2026-12-13",
+  "branch": "ci/cross-platform-vcu-benchmark-matrix",
+  "base_branch": "feat/s4b-chaos-drill-and-benchmarks",
+  "worktree_path": null,
+  "commit": "224f79124c64ca9101e321c9198262a6c45219da",
+  "pr_url": "https://github.com/bitagile/BitAgile/pull/41",
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [
+    "docs/specs/02-lifecycle-circuit-breaker.md",
+    "docs/specs/04-mvp-engineering-spec.md",
+    "inquisition/scripts/verify_asan_ubsan.sh",
+    "tests/sim_algo_compromise.py"
+  ],
+  "notes": "Enforces Spec 04 §3.2 rules 4 & 6 and automates baseline x86_64 vs aarch64 VCU calibration per Spec 02 §4.",
+  "meta": {}
+}

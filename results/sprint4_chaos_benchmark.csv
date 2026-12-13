@@ -1,0 +1,9 @@
+leaf_profile,epoch,suite_id,alg_tag,lifecycle_state,s1_drain_enforced,counter_rollback_recovered,witness_bytes,control_block_bytes,tx_weight_wu,tx_vbytes,vcu_cost,max_txs_per_block_by_wu,max_txs_per_block_by_vcu,effective_max_txs_per_block,binding_bottleneck,effective_tps_10min_block,verify_median_us,verify_p95_us,git_commit,libbitagile_verify_sha256
+default,1,0xc0,0x00,S0,False,False,137,33,465,117,10,8600,8000,8000,VCU,13.33,54.42,69.69,ccdb769612c51bdfcc4bdbf26e51915fe0c83c60,3f3d07ef1a7e71129393786d35faea09f0b8e5dd9a415a9f1b6e15999ba7fd61
+default,2,0xc0,0x00,S1,True,False,137,33,629,158,10,6357,8000,6357,WU,10.6,54.42,69.69,ccdb769612c51bdfcc4bdbf26e51915fe0c83c60,3f3d07ef1a7e71129393786d35faea09f0b8e5dd9a415a9f1b6e15999ba7fd61
+default,3,0xc8,0x03,S0,False,False,3844,65,4220,1055,15,947,5333,947,WU,1.58,199.54,216.5,ccdb769612c51bdfcc4bdbf26e51915fe0c83c60,3f3d07ef1a7e71129393786d35faea09f0b8e5dd9a415a9f1b6e15999ba7fd61
+default,4,0xca,0x12,S0,False,True,7998,65,8374,2094,60,477,1333,477,WU,0.8,1774.14,25299.44,ccdb769612c51bdfcc4bdbf26e51915fe0c83c60,3f3d07ef1a7e71129393786d35faea09f0b8e5dd9a415a9f1b6e15999ba7fd61
+legacy_v030,1,0xc0,0x00,S0,False,False,137,33,465,117,10,8600,8000,8000,VCU,13.33,54.42,69.69,ccdb769612c51bdfcc4bdbf26e51915fe0c83c60,3f3d07ef1a7e71129393786d35faea09f0b8e5dd9a415a9f1b6e15999ba7fd61
+legacy_v030,2,0xc0,0x00,S1,True,False,137,33,629,158,10,6357,8000,6357,WU,10.6,54.42,69.69,ccdb769612c51bdfcc4bdbf26e51915fe0c83c60,3f3d07ef1a7e71129393786d35faea09f0b8e5dd9a415a9f1b6e15999ba7fd61
+legacy_v030,3,0xc2,0x03,S0,False,False,3844,65,4220,1055,15,947,5333,947,WU,1.58,199.54,216.5,ccdb769612c51bdfcc4bdbf26e51915fe0c83c60,3f3d07ef1a7e71129393786d35faea09f0b8e5dd9a415a9f1b6e15999ba7fd61
+legacy_v030,4,0xc4,0x12,S0,False,False,7998,65,8374,2094,60,477,1333,477,WU,0.8,1774.14,25299.44,ccdb769612c51bdfcc4bdbf26e51915fe0c83c60,3f3d07ef1a7e71129393786d35faea09f0b8e5dd9a415a9f1b6e15999ba7fd61

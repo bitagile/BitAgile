@@ -53,7 +53,7 @@ Hash-locked or timelocked <code>0xc0</code> spends evaluating zero non-empty sig
 
 ====Worked Example 2: Hypothetical Post-Quantum Lattice Suite (<code>SUITE_LATTICE_MLDSA44</code>)====
 
-Suppose a post-quantum soft fork adds lattice leaf version <code>0xc2</code> under BIP 360 <code>P2MR</code> with selector <code>alg_tag = 0x03</code> (FIPS 204 <code>ML-DSA-44</code>), registering <code>SUITE_LATTICE_MLDSA44</code> at <code>S0</code> alongside an orthogonal <code>0xc4</code> hash-only leaf (FIPS 205 <code>SLH-DSA</code>). If lattice cryptanalysis later erodes <code>ML-DSA-44</code>, <code>SUITE_LATTICE_MLDSA44</code> transitions <code>S0 &rarr; S1 &rarr; S2</code>: spends via <code>(0xc2, 0x03)</code> become drain-only in <code>S1</code> and invalid in <code>S2</code>, while the same UTXO remains spendable in <code>S0</code> via its sibling <code>0xc4</code> leaf without changing the <code>P2MR</code> address.
+Suppose a post-quantum soft fork adds lattice leaf version <code>0xc8</code> under BIP 360 <code>P2MR</code> with selector <code>alg_tag = 0x03</code> (FIPS 204 <code>ML-DSA-44</code>), registering <code>SUITE_LATTICE_MLDSA44</code> at <code>S0</code> alongside an orthogonal <code>0xca</code> hash-only leaf (FIPS 205 <code>SLH-DSA</code>, avoiding BIP 441's Tapleaf <code>0xc2</code>). If lattice cryptanalysis later erodes <code>ML-DSA-44</code>, <code>SUITE_LATTICE_MLDSA44</code> transitions <code>S0 &rarr; S1 &rarr; S2</code>: spends via <code>(0xc8, 0x03)</code> become drain-only in <code>S1</code> and invalid in <code>S2</code>, while the same UTXO remains spendable in <code>S0</code> via its sibling <code>0xca</code> leaf without changing the <code>P2MR</code> address.
 
 ===Lifecycle States and Transition Graph===
 
