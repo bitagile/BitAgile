@@ -1,0 +1,2 @@
+{"file": "docs/adr/0001-stark-verifier-architecture.md", "reason": "ADR structure, tone, and owner-gated spec mutation precedent"}
+{"file": "docs/specs/01-bip-agile-p2mr-and-hd-wallet.md", "reason": "Exact §2 leaf_version registry and §3.2 SHAKE256 keygen coupling analysis"}
