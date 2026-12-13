@@ -10,6 +10,11 @@ description = "BIP-AgileHD derivation, Witness v2 P2MR Merkle codec, WAL counter
 default = []
 test-mock-stateful = []
 
+[[bin]]
+name = "bitagile-demo-cli"
+path = "src/bin/bitagile-demo-cli.rs"
+required-features = ["test-mock-stateful"]
+
 [dependencies]
 agile-primitives.workspace = true
 bech32.workspace = true
