@@ -1,0 +1,3 @@
+{"file": "docs/specs/04-mvp-engineering-spec.md", "reason": "Verify 100% fund survival across 3 breaks with zero address change and complete CSV/MD report"}
+{"file": ".trellis/spec/backend/database-guidelines.md", "reason": "Verify zero plaintext keys/seeds in exported fixtures or reports"}
+{"file": ".trellis/tasks/12-13-s4b-chaos-drill-and-benchmarks/prd.md", "reason": "Acceptance criteria and allowed-path verification"}
