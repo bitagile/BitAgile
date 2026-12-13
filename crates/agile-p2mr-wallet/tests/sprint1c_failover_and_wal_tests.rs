@@ -444,9 +444,9 @@ fn four_epoch_crisis_failover_and_golden_vectors() {
 
     crisis_epochs.push(EpochVector {
         epoch: 3,
-        description: "0xc0 DisabledS2: zero-address-change failover to depth-2 0xc2 ML-DSA-44"
+        description: "0xc0 DisabledS2: zero-address-change failover to depth-2 0xc8 ML-DSA-44"
             .to_string(),
-        selected_suite_hex: "0xc2".to_string(),
+        selected_suite_hex: "0xc8".to_string(),
         selected_alg_tag_hex: "0x03".to_string(),
         control_block_bytes: 65,
         vcu_cost: rep_e3.total_vcu,
@@ -509,9 +509,9 @@ fn four_epoch_crisis_failover_and_golden_vectors() {
     crisis_epochs.push(EpochVector {
         epoch: 4,
         description:
-            "0xc0 + 0xc2 DisabledS2: zero-address-change failover to depth-2 0xc4 SLH-DSA-SHA2-128s"
+            "0xc0 + 0xc8 DisabledS2: zero-address-change failover to depth-2 0xca SLH-DSA-SHA2-128s"
                 .to_string(),
-        selected_suite_hex: "0xc4".to_string(),
+        selected_suite_hex: "0xca".to_string(),
         selected_alg_tag_hex: "0x12".to_string(),
         control_block_bytes: 65,
         vcu_cost: rep_e4.total_vcu,
@@ -578,7 +578,7 @@ fn four_epoch_crisis_failover_and_golden_vectors() {
 
     let computed_vectors = Sprint1GoldenVectors {
         schema_version: 1,
-        spec_version: "0.3.0".to_string(),
+        spec_version: "0.3.1".to_string(),
         derivation_template: "m/360'/coin_type'/0'/suite_family'/0'/0'".to_string(),
         regtest_merkle_root_hex: hex::encode(initial_merkle_root),
         regtest_script_pubkey_hex: hex::encode(regtest_bundle.tree.script_pubkey()),

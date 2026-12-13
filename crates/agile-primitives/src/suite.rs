@@ -110,7 +110,7 @@ impl fmt::Debug for DerivedKeypair {
 
 /// Unified, deterministic interface for BitAgile v1 signature suites.
 pub trait AgileCryptoSuite {
-    /// P2MR `leaf_version` (`0xc0`, `0xc2`, `0xc4`).
+    /// Canonical `P2MR` `leaf_version` (`0xc0`, `0xc8`, `0xca` per Spec 01 v0.3.1 / ADR 0002).
     fn suite_id(&self) -> u8;
 
     /// Stack algorithm tag (`alg_tag`, Spec 01 §2).

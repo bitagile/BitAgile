@@ -57,9 +57,9 @@ inline bool IsWitnessV2P2mrScriptPubKey(const std::vector<uint8_t>& spk) noexcep
 
 /** Returns true iff `leaf_version` is an active BitAgile post-quantum leaf under `policy`. */
 inline bool IsActiveAgilePqcLeafVersion(uint8_t leaf_version, const BitAgilePolicyConfig& policy) noexcept {
-    if (policy.leaf_profile == BITAGILE_LEAF_PROFILE_BIP441_COMPAT) {
-        return leaf_version == BITAGILE_LEAF_LATTICE_BIP441_COMPAT ||
-               leaf_version == BITAGILE_LEAF_HASH_BIP441_COMPAT;
+    if (policy.leaf_profile == BITAGILE_LEAF_PROFILE_LEGACY_V030) {
+        return leaf_version == BITAGILE_LEAF_LATTICE_LEGACY_V030 ||
+               leaf_version == BITAGILE_LEAF_HASH_LEGACY_V030;
     }
     return leaf_version == BITAGILE_LEAF_LATTICE_DEFAULT ||
            leaf_version == BITAGILE_LEAF_HASH_DEFAULT;
@@ -157,11 +157,11 @@ inline bool ParseSuiteName(const std::string& name, SuiteKind& out) noexcept {
         out = SuiteKind::Classical;
         return true;
     }
-    if (name == "lattice" || name == "0xc2" || name == "0xc8" || name == "mldsa44") {
+    if (name == "lattice" || name == "0xc8" || name == "0xc2" || name == "mldsa44") {
         out = SuiteKind::Lattice;
         return true;
     }
-    if (name == "hash" || name == "0xc4" || name == "0xca" || name == "slhdsa") {
+    if (name == "hash" || name == "0xca" || name == "0xc4" || name == "slhdsa") {
         out = SuiteKind::Hash;
         return true;
     }
@@ -456,11 +456,7 @@ inline ConsensusResult ConnectSignetBlock(
 }
 
 /**
- * Runtime height-indexed & canary-reactive Signet schedule table (Sprint 4'A).
- *
- * Parses `-bitagilelifecycle`, `-bitagileleafprofile`, `-bitagiles1surcharge`, and `-bitagilecanary`,
- * resolves `BitAgilePolicyConfig` at block height `h`, detects confirmed on-chain canary solutions,
- * and rolls back canary triggers cleanly on `DisconnectBlock`.
+ * Runtime height-indexed & canary-reactive Signet schedule table (Sprint 4'A / Spec 01 v0.3.1).
  */
 class LifecycleScheduleTable {
 public:
@@ -495,14 +491,14 @@ public:
         }
     }
 
-    /** Parses `-bitagileleafprofile=default|bip441compat`. */
+    /** Parses `-bitagileleafprofile=default|legacy_v030|bip441compat`. */
     bool ParseLeafProfileArg(const std::string& arg) noexcept {
-        if (arg == "default") {
+        if (arg == "default" || arg == "bip441compat") {
             leaf_profile = BITAGILE_LEAF_PROFILE_DEFAULT;
             return true;
         }
-        if (arg == "bip441compat") {
-            leaf_profile = BITAGILE_LEAF_PROFILE_BIP441_COMPAT;
+        if (arg == "legacy_v030") {
+            leaf_profile = BITAGILE_LEAF_PROFILE_LEGACY_V030;
             return true;
         }
         return false;
@@ -581,11 +577,11 @@ public:
         const std::vector<std::vector<std::vector<uint8_t>>>& witness_stacks
     ) noexcept {
         if (height < 0) return;
-        const uint8_t lat_lv = (leaf_profile == BITAGILE_LEAF_PROFILE_BIP441_COMPAT)
-            ? BITAGILE_LEAF_LATTICE_BIP441_COMPAT
+        const uint8_t lat_lv = (leaf_profile == BITAGILE_LEAF_PROFILE_LEGACY_V030)
+            ? BITAGILE_LEAF_LATTICE_LEGACY_V030
             : BITAGILE_LEAF_LATTICE_DEFAULT;
-        const uint8_t hash_lv = (leaf_profile == BITAGILE_LEAF_PROFILE_BIP441_COMPAT)
-            ? BITAGILE_LEAF_HASH_BIP441_COMPAT
+        const uint8_t hash_lv = (leaf_profile == BITAGILE_LEAF_PROFILE_LEGACY_V030)
+            ? BITAGILE_LEAF_HASH_LEGACY_V030
             : BITAGILE_LEAF_HASH_DEFAULT;
 
         for (const auto& raw_items : witness_stacks) {
@@ -680,7 +676,7 @@ public:
             << "\"height\":" << tip_height << ","
             << "\"abi_version\":" << bitagile_abi_version() << ","
             << "\"leaf_profile\":\""
-            << (leaf_profile == BITAGILE_LEAF_PROFILE_BIP441_COMPAT ? "bip441compat" : "default") << "\","
+            << (leaf_profile == BITAGILE_LEAF_PROFILE_LEGACY_V030 ? "legacy_v030" : "default") << "\","
             << "\"s1_vcu_surcharge\":" << s1_vcu_surcharge << ","
             << "\"max_block_vcu\":" << ((max_vcu_budget == 0) ? BITAGILE_MAX_BLOCK_VCU : max_vcu_budget) << ","
             << "\"suites\":{"

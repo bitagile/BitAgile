@@ -2,7 +2,8 @@
 //! Signet block/mempool consensus test harness (`inquisition/tests/inquisition_consensus_asan_test.cpp`).
 //!
 //! Emits real FIPS 204 `ML-DSA-44`, FIPS 205 `SLH-DSA-SHA2-128s`, and BIP-340 `Schnorr` signed
-//! Witness v2 `P2MR` spend packages for both `(0xc0, 0xc2, 0xc4)` and `(0xc0, 0xc8, 0xca)` leaf profiles.
+//! Witness v2 `P2MR` spend packages for both canonical Spec 01 v0.3.1 `(0xc0, 0xc8, 0xca)` (`default`)
+//! and legacy v0.3.0 `(0xc0, 0xc2, 0xc4)` (`legacy_v030`) leaf profiles.
 
 use agile_p2mr_wallet::{
     derive_address_bundle, mnemonic_to_bip39_seed, tapbranch_hash, tapleaf_hash, AgileNetwork,
@@ -13,7 +14,7 @@ use agile_p2mr_wallet::{
 use agile_primitives::{
     AgileCryptoSuite, MlDsa44Suite, SignContext, SlhDsaSha2_128sSuite, SuiteLifecycleState,
 };
-use bitagile_verify::{BITAGILE_LEAF_HASH_BIP441_COMPAT, BITAGILE_LEAF_LATTICE_BIP441_COMPAT};
+use bitagile_verify::{BITAGILE_LEAF_HASH_LEGACY_V030, BITAGILE_LEAF_LATTICE_LEGACY_V030};
 use serde::Serialize;
 
 const TEST_MNEMONIC: &str =
@@ -36,10 +37,10 @@ struct DrillVectorsBundle {
     legacy_p2tr_output_hex: String,
     op_return_output_hex: String,
     default_0xc0: SignedWitnessFixture,
-    default_0xc2_mldsa44: SignedWitnessFixture,
-    default_0xc4_slhdsa: SignedWitnessFixture,
-    compat_0xc8_mldsa44: SignedWitnessFixture,
-    compat_0xca_slhdsa: SignedWitnessFixture,
+    default_0xc8_mldsa44: SignedWitnessFixture,
+    default_0xca_slhdsa: SignedWitnessFixture,
+    legacy_0xc2_mldsa44: SignedWitnessFixture,
+    legacy_0xc4_slhdsa: SignedWitnessFixture,
 }
 
 fn encode_hex_stack(stack: &[Vec<u8>]) -> Vec<String> {
@@ -77,27 +78,27 @@ fn main() {
     )
     .expect("0xc0 spend");
 
-    // 2. 0xc2 ML-DSA-44 (0xc0 DisabledS2)
+    // 2. Canonical 0xc8 ML-DSA-44 (0xc0 DisabledS2)
     policy.set_state(LEAF_VERSION_CLASSICAL, SuiteLifecycleState::DisabledS2);
-    let pkg_c2 = FailoverSelector::build_spend_package(
+    let pkg_c8 = FailoverSelector::build_spend_package(
         &bundle,
         &sighash,
         std::slice::from_ref(&upgraded_out),
         &policy,
     )
-    .expect("0xc2 spend");
+    .expect("0xc8 spend");
 
-    // 3. 0xc4 SLH-DSA-SHA2-128s (0xc0 + 0xc2 DisabledS2)
+    // 3. Canonical 0xca SLH-DSA-SHA2-128s (0xc0 + 0xc8 DisabledS2)
     policy.set_state(LEAF_VERSION_LATTICE, SuiteLifecycleState::DisabledS2);
-    let pkg_c4 = FailoverSelector::build_spend_package(
+    let pkg_ca = FailoverSelector::build_spend_package(
         &bundle,
         &sighash,
         std::slice::from_ref(&upgraded_out),
         &policy,
     )
-    .expect("0xc4 spend");
+    .expect("0xca spend");
 
-    // 4. Collision-free BIP-441 mode (0xc8 ML-DSA-44 + 0xca SLH-DSA-SHA2-128s)
+    // 4. Legacy v0.3.0 wire profile (0xc2 ML-DSA-44 + 0xc4 SLH-DSA-SHA2-128s under K1 keys)
     let ml_commit = MlDsa44Suite
         .pk_commitment(&bundle.mldsa44.public_key)
         .expect("mldsa commit");
@@ -119,27 +120,27 @@ fn main() {
     slh_script.extend_from_slice(&slh_commit);
     slh_script.push(OP_CHECKAGILESIG);
 
-    let h_c8 = tapleaf_hash(BITAGILE_LEAF_LATTICE_BIP441_COMPAT, &ml_script);
-    let h_ca = tapleaf_hash(BITAGILE_LEAF_HASH_BIP441_COMPAT, &slh_script);
-    let compat_root = tapbranch_hash(&h_c8, &h_ca);
-    let compat_spk = TxOutputScript::p2mr_from_root(&compat_root);
+    let h_c2 = tapleaf_hash(BITAGILE_LEAF_LATTICE_LEGACY_V030, &ml_script);
+    let h_c4 = tapleaf_hash(BITAGILE_LEAF_HASH_LEGACY_V030, &slh_script);
+    let legacy_root = tapbranch_hash(&h_c2, &h_c4);
+    let legacy_spk = TxOutputScript::p2mr_from_root(&legacy_root);
 
-    let cb_c8 = CompactControlBlock::new(BITAGILE_LEAF_LATTICE_BIP441_COMPAT, vec![h_ca])
-        .expect("0xc8 cb")
+    let cb_c2 = CompactControlBlock::new(BITAGILE_LEAF_LATTICE_LEGACY_V030, vec![h_c4])
+        .expect("0xc2 cb")
         .to_bytes();
-    let cb_ca = CompactControlBlock::new(BITAGILE_LEAF_HASH_BIP441_COMPAT, vec![h_c8])
-        .expect("0xca cb")
+    let cb_c4 = CompactControlBlock::new(BITAGILE_LEAF_HASH_LEGACY_V030, vec![h_c2])
+        .expect("0xc4 cb")
         .to_bytes();
 
-    let sig_c8 = MlDsa44Suite
+    let sig_c2 = MlDsa44Suite
         .sign(&bundle.mldsa44.secret_key, &SignContext::stateless(sighash))
-        .expect("0xc8 sign");
-    let sig_ca = SlhDsaSha2_128sSuite
+        .expect("0xc2 sign");
+    let sig_c4 = SlhDsaSha2_128sSuite
         .sign(
             &bundle.slhdsa_sha2_128s.secret_key,
             &SignContext::stateless(sighash),
         )
-        .expect("0xca sign");
+        .expect("0xc4 sign");
 
     let out_bundle = DrillVectorsBundle {
         upgraded_p2mr_output_hex: hex::encode(upgraded_out.as_bytes()),
@@ -154,46 +155,46 @@ fn main() {
             expected_vcu: 10,
             witness_hex: encode_hex_stack(&pkg_c0.witness_stack),
         },
-        default_0xc2_mldsa44: SignedWitnessFixture {
-            suite_label: "0xc2_mldsa44",
+        default_0xc8_mldsa44: SignedWitnessFixture {
+            suite_label: "0xc8_mldsa44",
             merkle_root_hex: hex::encode(merkle_root),
             script_pubkey_hex: hex::encode(spk),
             sighash_hex: hex::encode(sighash),
             expected_vcu: 15,
-            witness_hex: encode_hex_stack(&pkg_c2.witness_stack),
+            witness_hex: encode_hex_stack(&pkg_c8.witness_stack),
         },
-        default_0xc4_slhdsa: SignedWitnessFixture {
-            suite_label: "0xc4_slhdsa_sha2_128s",
+        default_0xca_slhdsa: SignedWitnessFixture {
+            suite_label: "0xca_slhdsa_sha2_128s",
             merkle_root_hex: hex::encode(merkle_root),
             script_pubkey_hex: hex::encode(spk),
             sighash_hex: hex::encode(sighash),
             expected_vcu: 60,
-            witness_hex: encode_hex_stack(&pkg_c4.witness_stack),
+            witness_hex: encode_hex_stack(&pkg_ca.witness_stack),
         },
-        compat_0xc8_mldsa44: SignedWitnessFixture {
-            suite_label: "0xc8_mldsa44_bip441_compat",
-            merkle_root_hex: hex::encode(compat_root),
-            script_pubkey_hex: hex::encode(compat_spk.as_bytes()),
+        legacy_0xc2_mldsa44: SignedWitnessFixture {
+            suite_label: "0xc2_mldsa44_legacy_v030",
+            merkle_root_hex: hex::encode(legacy_root),
+            script_pubkey_hex: hex::encode(legacy_spk.as_bytes()),
             sighash_hex: hex::encode(sighash),
             expected_vcu: 15,
             witness_hex: encode_hex_stack(&[
-                sig_c8,
+                sig_c2,
                 bundle.mldsa44.public_key.clone(),
                 ml_script,
-                cb_c8,
+                cb_c2,
             ]),
         },
-        compat_0xca_slhdsa: SignedWitnessFixture {
-            suite_label: "0xca_slhdsa_bip441_compat",
-            merkle_root_hex: hex::encode(compat_root),
-            script_pubkey_hex: hex::encode(compat_spk.as_bytes()),
+        legacy_0xc4_slhdsa: SignedWitnessFixture {
+            suite_label: "0xc4_slhdsa_legacy_v030",
+            merkle_root_hex: hex::encode(legacy_root),
+            script_pubkey_hex: hex::encode(legacy_spk.as_bytes()),
             sighash_hex: hex::encode(sighash),
             expected_vcu: 60,
             witness_hex: encode_hex_stack(&[
-                sig_ca,
+                sig_c4,
                 bundle.slhdsa_sha2_128s.public_key.clone(),
                 slh_script,
-                cb_ca,
+                cb_c4,
             ]),
         },
     };

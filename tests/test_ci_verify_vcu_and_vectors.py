@@ -53,7 +53,7 @@ class TestCiVerifyVcuAndVectors(unittest.TestCase):
             x86_report["os_arch"] = "Linux-x86_64"
             x86_report["cpu_model"] = "AMD EPYC 7763 64-Core Processor"
             for row in x86_report["vcu_calibration"]:
-                if row["suite_id_hex"] == "0xc4":
+                if row["suite_id_hex"] == "0xca":
                     row["median_ns"] = 740_000
                     row["p95_ns"] = 780_000
                     row["implied_vcu_floor_p95"] = ceil_div(780_000, 5_000)  # 156 VCU
@@ -67,7 +67,7 @@ class TestCiVerifyVcuAndVectors(unittest.TestCase):
             slh_row = next(
                 r
                 for r in summary["cross_platform_vcu_calibration"]
-                if r["suite_id_hex"] == "0xc4"
+                if r["suite_id_hex"] == "0xca"
             )
             self.assertGreaterEqual(
                 slh_row["recommended_vcu_floor_across_platforms"], 156
@@ -93,7 +93,7 @@ class TestCiVerifyVcuAndVectors(unittest.TestCase):
 
             # Verify emitted JSON file parses cleanly
             parsed = json.loads(arm_json.read_text(encoding="utf-8"))
-            self.assertEqual(parsed["spec_version"], "0.3.0")
+            self.assertEqual(parsed["spec_version"], "0.3.1")
 
 
 if __name__ == "__main__":

@@ -196,8 +196,8 @@ def execute_profile_chaos_drill(
     anchor_merkle_root = derived["merkle_root_hex"]
     assert anchor_address.startswith("tb1z"), f"Expected Signet tb1z address, got {anchor_address}"
 
-    lattice_hex = "0xc2" if leaf_profile == "default" else "0xc8"
-    hash_hex = "0xc4" if leaf_profile == "default" else "0xca"
+    lattice_hex = "0xc8" if leaf_profile == "default" else "0xc2"
+    hash_hex = "0xca" if leaf_profile == "default" else "0xc4"
 
     rows: List[Dict[str, Any]] = []
     negative_checks: List[Dict[str, Any]] = []
@@ -453,7 +453,7 @@ def execute_profile_chaos_drill(
                 "--hash",
                 "S0",
                 "--force-suite",
-                "0xc4",
+                hash_hex,
                 "--dest-kind",
                 "p2mr",
                 "--repeat-inputs",
@@ -476,7 +476,7 @@ def execute_profile_chaos_drill(
         (1, "All S0 (normal classical spend)", e1),
         (2, "Break 1: 0xc0 IsolatedS1 -> P2MR self-healing drain", e2),
         (3, "Break 2: 0xc0 DisabledS2 -> zero-address-change ML-DSA-44 failover", e3),
-        (4, "Break 3: 0xc2 Canary DisabledS2 -> stateless SLH-DSA-SHA2-128s failover", e4),
+        (4, f"Break 3: {lattice_hex} Canary DisabledS2 -> stateless SLH-DSA-SHA2-128s failover", e4),
     ):
         alg = spend["selected_alg_tag_hex"]
         b_entry = bench_by_alg[alg]
@@ -577,8 +577,8 @@ def write_reports(
         f"- **Git Commit**: `{prov['git_commit']}`",
         f"- **`libbitagile_verify.a` SHA-256**: `{prov['libbitagile_verify_sha256']}`",
         f"- **Execution Mode**: `{prov['mode']}` (`{prov['verification_iterations']}` timed verification iterations/suite)",
-        f"- **Default Signet Receive Address (`(0xc0, 0xc2, 0xc4)`)**: `{default_prof['receive_address']}`",
-        f"- **BIP-441 Compat Signet Receive Address (`(0xc0, 0xc8, 0xca)`)**: `{compat_prof['receive_address']}`",
+        f"- **Default v0.3.1 Signet Receive Address (`(0xc0, 0xc8, 0xca)`)**: `{default_prof['receive_address']}`",
+        f"- **Legacy v0.3.0 Signet Receive Address (`(0xc0, 0xc2, 0xc4)`)**: `{compat_prof['receive_address']}`",
         f"- **Zero-Address-Change Survival Across All 3 Breaks**: `{default_prof['zero_address_change'] and compat_prof['zero_address_change']}` (`100%` funds recovered)",
         "",
         "## 2. Four-Epoch Failover & 2D (`4 MWU` vs `80,000 VCU`) Throughput Table",
@@ -646,13 +646,13 @@ def run_rehearsal(
         cli_bin, "default", bench_by_alg, git_commit, lib_sha256
     )
     prof_compat = execute_profile_chaos_drill(
-        cli_bin, "bip441compat", bench_by_alg, git_commit, lib_sha256
+        cli_bin, "legacy_v030", bench_by_alg, git_commit, lib_sha256
     )
 
     payload: Dict[str, Any] = {
         "schema_version": 1,
         "provenance": {
-            "spec_version": "0.3.0",
+            "spec_version": "0.3.1",
             "mode": mode,
             "git_commit": git_commit,
             "libbitagile_verify_sha256": lib_sha256,

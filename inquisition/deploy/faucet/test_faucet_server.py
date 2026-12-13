@@ -27,8 +27,8 @@ from faucet_server import (  # noqa: E402
 )
 
 # Canonical Signet Witness v2 P2MR addresses from s4b chaos benchmark (`results/sprint4_chaos_benchmark.json`):
-VALID_P2MR_DEFAULT = "tb1zwjennf3zglxws0dxylpmg02z6v77jse3z7f74kjkf7pte4pckl2qftynyu"
-VALID_P2MR_BIP441 = "tb1zjc82quyrrupjwh6g5fmvyx2dgxwr38e7ga35re78zwn7ctp99vfsrxrttq"
+VALID_P2MR_DEFAULT = "tb1zuvlxrz8mvujdvw7fnhs5x5akp43wrxkhjx3v4qugseratj3d4zwsznm7j5"
+VALID_P2MR_BIP441 = "tb1zxym66m4pgrtx25qry9450raff53k9gtmmj22trugf8c2r2fshdsqmdtn0f"
 # Standard BIP-173 / BIP-350 Signet test vectors for Witness v0 (P2WPKH) and Witness v1 (P2TR):
 VALID_P2WPKH_SIGNET = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx"
 VALID_P2TR_SIGNET = "tb1pqqqqp399et2xygdj5xreqhjjvcmzhxw4aywxecjdzew6hylgvsesf3hn0c"
@@ -64,8 +64,8 @@ class MockSignetRpc:
                 "s1_vcu_surcharge": 5,
                 "suites": {
                     "0xc0": {"effective_state": self.c0_state},
-                    "0xc2": {"effective_state": self.c2_state},
-                    "0xc4": {"effective_state": self.c4_state},
+                    "0xc8": {"effective_state": self.c2_state},
+                    "0xca": {"effective_state": self.c4_state},
                 },
             },
         }
@@ -247,7 +247,7 @@ class TestFaucetServer(unittest.TestCase):
         self.assertEqual(st_leg, 409)
         self.assertEqual(json.loads(raw_leg.decode("utf-8"))["error"], "SuiteDisabled")
 
-        # Witness v2 P2MR tb1z... remains active in S2 (spendable via 0xc2/0xc4 orthogonal leaves)
+        # Witness v2 P2MR tb1z... remains active in S2 (spendable via 0xc8/0xca orthogonal leaves)
         st_p2mr, _, raw_p2mr = self._request(
             "POST",
             "/api/claim",

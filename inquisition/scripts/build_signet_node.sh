@@ -10,7 +10,7 @@ export CARGO_TARGET_DIR
 
 MODE="check-only"
 MANIFEST_OUT="${MANIFEST_OUT:-/tmp/bitagile-signet-build-manifest.json}"
-IMAGE_TAG="${IMAGE_TAG:-bitagile/inquisition-signet:v0.3.0}"
+IMAGE_TAG="${IMAGE_TAG:-bitagile/inquisition-signet:v0.3.1}"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in

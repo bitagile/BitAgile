@@ -6,20 +6,23 @@ use crate::error::PrimitiveError;
 use crate::suite::{
     AgileCryptoSuite, DerivedKeypair, HardnessAssumption, SecretKeyBytes, SignContext,
 };
-use crate::tagged_hash::{compute_pk_commitment, derive_keygen_seed};
+use crate::tagged_hash::{compute_pk_commitment, derive_keygen_seed, SUITE_FAMILY_ID_HASH};
 
-/// `0xc4` `SLH-DSA-SHA2-128s` (FIPS 205) stateless symmetric-hash-only signature suite.
+/// `0xca` `SLH-DSA-SHA2-128s` (FIPS 205) stateless symmetric-hash-only signature suite (Spec 01 Draft v0.3.1 / ADR 0002).
 ///
-/// Per Spec 01 §3.2, key generation expands `leaf_entropy_32` via
-/// `SHAKE256("BitAgile-KeyGen-v1" || 0xc4 || 0x12 || leaf_entropy_32)` into
+/// Per Spec 01 v0.3.1 §3.2 (Sub-option K1), key generation expands `leaf_entropy_32` via
+/// `SHAKE256("BitAgile-KeyGen-v1" || 0x02 || 0x12 || leaf_entropy_32)` into
 /// 48 bytes split as `SK.seed = [0..16]`, `SK.prf = [16..32]`, `PK.seed = [32..48]`,
-/// and invokes `slh_keygen_internal(SK.seed, SK.prf, PK.seed)`.
+/// and invokes `slh_keygen_internal(SK.seed, SK.prf, PK.seed)`, decoupling derived keys
+/// from the wire `P2MR` `leaf_version` (`0xca`).
 #[derive(Debug, Default, Clone, Copy)]
 pub struct SlhDsaSha2_128sSuite;
 
 impl SlhDsaSha2_128sSuite {
-    /// P2MR `leaf_version` for symmetric-hash-only suites.
-    pub const SUITE_ID: u8 = 0xc4;
+    /// Canonical `P2MR` `leaf_version` for symmetric-hash-only suites (`0xca`, ADR 0002).
+    pub const SUITE_ID: u8 = 0xca;
+    /// Immutable logical `suite_family_id` for `SHAKE256` keygen domain separation (`0x02`, ADR 0002 K1).
+    pub const SUITE_FAMILY_ID: u8 = SUITE_FAMILY_ID_HASH;
     /// Registry algorithm tag for `SLH-DSA-SHA2-128s` (Spec 01 §2).
     pub const ALG_TAG: u8 = 0x12;
     /// Provisional verification cost in VCU (Spec 02 §4 note).
@@ -69,7 +72,7 @@ impl AgileCryptoSuite for SlhDsaSha2_128sSuite {
         &self,
         leaf_entropy: &[u8; 32],
     ) -> Result<DerivedKeypair, PrimitiveError> {
-        let stream = derive_keygen_seed::<48>(Self::SUITE_ID, Self::ALG_TAG, leaf_entropy);
+        let stream = derive_keygen_seed::<48>(Self::SUITE_FAMILY_ID, Self::ALG_TAG, leaf_entropy);
         let mut sk_seed = Zeroizing::new([0u8; 16]);
         let mut sk_prf = Zeroizing::new([0u8; 16]);
         let mut pk_seed = Zeroizing::new([0u8; 16]);
@@ -95,9 +98,8 @@ impl AgileCryptoSuite for SlhDsaSha2_128sSuite {
         })?;
         let sk_arr = Zeroizing::new(sk_arr);
         let priv_key = slh_dsa_sha2_128s::PrivateKey::try_from_bytes(&*sk_arr).map_err(|_| {
-            PrimitiveError::InvalidSecretKey("invalid SLH-DSA-SHA2-128s secret key encoding")
+            PrimitiveError::InvalidSecretKey("invalid SLH-DSA-SHA2-128s public key encoding")
         })?;
-        // FIPS 205 deterministic signing: hedged = false, empty context string.
         let sig = priv_key
             .try_sign(&ctx.sighash, &[], false)
             .map_err(|_| PrimitiveError::SigningFailed("SLH-DSA-SHA2-128s signing failed"))?;

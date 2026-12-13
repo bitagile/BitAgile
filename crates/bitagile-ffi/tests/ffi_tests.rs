@@ -19,9 +19,9 @@ use bitagile_verify::{
     BITAGILE_ERR_MERKLE_ROOT_MISMATCH, BITAGILE_ERR_NULL_OR_BOUNDS, BITAGILE_ERR_PANIC,
     BITAGILE_ERR_PK_COMMITMENT_MISMATCH, BITAGILE_ERR_SIG_VERIFICATION_FAILED,
     BITAGILE_ERR_SUITE_DISABLED, BITAGILE_ERR_UNSUPPORTED_SUITE, BITAGILE_ERR_VCU_BUDGET_EXCEEDED,
-    BITAGILE_FFI_MAX_SLICE_BYTES, BITAGILE_LEAF_HASH_BIP441_COMPAT,
-    BITAGILE_LEAF_LATTICE_BIP441_COMPAT, BITAGILE_LEAF_PROFILE_BIP441_COMPAT,
-    BITAGILE_LEAF_PROFILE_DEFAULT, BITAGILE_OK, BITAGILE_STATE_ACTIVE_S0,
+    BITAGILE_FFI_MAX_SLICE_BYTES, BITAGILE_LEAF_HASH_LEGACY_V030,
+    BITAGILE_LEAF_LATTICE_LEGACY_V030, BITAGILE_LEAF_PROFILE_DEFAULT,
+    BITAGILE_LEAF_PROFILE_LEGACY_V030, BITAGILE_OK, BITAGILE_STATE_ACTIVE_S0,
     BITAGILE_STATE_DISABLED_S2, BITAGILE_STATE_ISOLATED_S1,
 };
 
@@ -96,7 +96,7 @@ fn ffi_null_and_bounds_defenses() {
     );
     assert_eq!(
         bitagile_verify_op_checkagilesig(
-            0xc2,
+            0xc8,
             0x03,
             dummy.as_ptr(),
             32,
@@ -115,7 +115,7 @@ fn ffi_null_and_bounds_defenses() {
 
 #[test]
 fn ffi_p2mr_depth_zero_vs_bitagile_depth_one_rules() {
-    let script = [0x51u8]; // OP_1
+    let script = [0x51u8];
     let mut leaf_hash = [0u8; 32];
     assert_eq!(
         bitagile_compute_tapleaf_hash(0xc0, script.as_ptr(), script.len(), leaf_hash.as_mut_ptr()),
@@ -125,7 +125,6 @@ fn ffi_p2mr_depth_zero_vs_bitagile_depth_one_rules() {
 
     let cb_depth_zero = [0xc1u8];
     let mut out_lv = 0u8;
-    // Plain BIP-360 v0.13.0 consensus (allow_depth_zero = 1) accepts m = 0!
     assert_eq!(
         bitagile_verify_p2mr_root(
             cb_depth_zero.as_ptr(),
@@ -140,7 +139,6 @@ fn ffi_p2mr_depth_zero_vs_bitagile_depth_one_rules() {
     );
     assert_eq!(out_lv, 0xc0);
 
-    // Wrong Merkle root MUST fail in constant time with BITAGILE_ERR_MERKLE_ROOT_MISMATCH!
     let mut wrong_root = leaf_hash;
     wrong_root[0] ^= 0x01;
     assert_eq!(
@@ -156,7 +154,6 @@ fn ffi_p2mr_depth_zero_vs_bitagile_depth_one_rules() {
         BITAGILE_ERR_MERKLE_ROOT_MISMATCH
     );
 
-    // BitAgile policy / PQC mode (allow_depth_zero = 0) rejects m = 0!
     assert_eq!(
         bitagile_verify_p2mr_root(
             cb_depth_zero.as_ptr(),
@@ -170,7 +167,6 @@ fn ffi_p2mr_depth_zero_vs_bitagile_depth_one_rules() {
         BITAGILE_ERR_MALFORMED_CONTROL_BLOCK
     );
 
-    // Parity bit 0 (0xc0 instead of 0xc1) MUST fail!
     let bad_parity = [0xc0u8];
     assert_eq!(
         bitagile_verify_p2mr_root(
@@ -185,7 +181,6 @@ fn ffi_p2mr_depth_zero_vs_bitagile_depth_one_rules() {
         BITAGILE_ERR_MALFORMED_CONTROL_BLOCK
     );
 
-    // Reserved 0xc6 (0xc7 with parity bit) MUST fail!
     let reserved_cb = [0xc7u8];
     assert_eq!(
         bitagile_verify_p2mr_root(
@@ -224,7 +219,6 @@ fn ffi_four_epoch_failover_s1_drain_vcu_and_tamper_resistance() {
         .to_vec();
     let op_return_out = TxOutputScript::op_return(b"drain").as_bytes().to_vec();
 
-    // Check S1 drain output validator directly.
     let bad_outs = vec![legacy_p2wpkh_out.clone()];
     let bad_out_slices = to_ffi_slices(&bad_outs);
     assert_eq!(
@@ -282,7 +276,6 @@ fn ffi_four_epoch_failover_s1_drain_vcu_and_tamper_resistance() {
         witness_items: wit_e1.as_ptr(),
         witness_len: wit_e1.len(),
     }];
-    // Paying legacy P2WPKH under S1 MUST fail with BITAGILE_ERR_INVALID_S1_DRAIN_OUTPUT!
     assert_eq!(
         bitagile_verify_transaction(
             tx_in_e2.as_ptr(),
@@ -295,7 +288,6 @@ fn ffi_four_epoch_failover_s1_drain_vcu_and_tamper_resistance() {
         ),
         BITAGILE_ERR_INVALID_S1_DRAIN_OUTPUT
     );
-    // Draining into Witness v2 P2MR MUST succeed!
     assert_eq!(
         bitagile_verify_transaction(
             tx_in_e2.as_ptr(),
@@ -311,7 +303,7 @@ fn ffi_four_epoch_failover_s1_drain_vcu_and_tamper_resistance() {
     assert_eq!(vcu, 10);
     assert_eq!(is_s1, 1);
 
-    // Epoch 3: 0xc0 DisabledS2 -> 0xc0 rejected; failover to 0xc2 ML-DSA-44 (15 VCU).
+    // Epoch 3: 0xc0 DisabledS2 -> 0xc0 rejected; failover to 0xc8 ML-DSA-44 (15 VCU).
     ffi_policy.state_classical = BITAGILE_STATE_DISABLED_S2;
     assert_eq!(
         bitagile_verify_transaction(
@@ -333,7 +325,7 @@ fn ffi_four_epoch_failover_s1_drain_vcu_and_tamper_resistance() {
         &[TxOutputScript::from_raw(upgraded_p2mr_out.clone())],
         &wallet_policy,
     )
-    .expect("epoch 3 ML-DSA-44 spend");
+    .expect("epoch 3 0xc8 ML-DSA-44 spend");
     let wit_e3 = to_ffi_slices(&pkg_e3.witness_stack);
     let tx_in_e3 = [BitAgileTxInputFfi {
         expected_merkle_root_32: merkle_root.as_ptr(),
@@ -356,7 +348,6 @@ fn ffi_four_epoch_failover_s1_drain_vcu_and_tamper_resistance() {
     assert_eq!(vcu, 15);
     assert_eq!(is_s1, 0);
 
-    // Tampering 1 bit in ML-DSA-44 signature MUST fail!
     let mut tampered_stack = pkg_e3.witness_stack.clone();
     tampered_stack[0][10] ^= 0x01;
     let tampered_slices = to_ffi_slices(&tampered_stack);
@@ -373,7 +364,6 @@ fn ffi_four_epoch_failover_s1_drain_vcu_and_tamper_resistance() {
         BITAGILE_ERR_SIG_VERIFICATION_FAILED
     );
 
-    // Tampering 1 bit in ML-DSA-44 raw_pk MUST fail pk_commitment check!
     let mut tampered_pk_stack = pkg_e3.witness_stack.clone();
     tampered_pk_stack[1][0] ^= 0x80;
     let tampered_pk_slices = to_ffi_slices(&tampered_pk_stack);
@@ -390,7 +380,7 @@ fn ffi_four_epoch_failover_s1_drain_vcu_and_tamper_resistance() {
         BITAGILE_ERR_PK_COMMITMENT_MISMATCH
     );
 
-    // Epoch 4: 0xc2 also DisabledS2 -> failover to 0xc4 SLH-DSA-SHA2-128s (60 VCU).
+    // Epoch 4: 0xc8 also DisabledS2 -> failover to 0xca SLH-DSA-SHA2-128s (60 VCU).
     ffi_policy.state_lattice = BITAGILE_STATE_DISABLED_S2;
     wallet_policy.set_state(LEAF_VERSION_LATTICE, SuiteLifecycleState::DisabledS2);
     let pkg_e4 = FailoverSelector::build_spend_package(
@@ -399,7 +389,7 @@ fn ffi_four_epoch_failover_s1_drain_vcu_and_tamper_resistance() {
         &[TxOutputScript::from_raw(upgraded_p2mr_out)],
         &wallet_policy,
     )
-    .expect("epoch 4 SLH-DSA spend");
+    .expect("epoch 4 0xca SLH-DSA spend");
     let wit_e4 = to_ffi_slices(&pkg_e4.witness_stack);
     let tx_in_e4 = [BitAgileTxInputFfi {
         expected_merkle_root_32: merkle_root.as_ptr(),
@@ -422,7 +412,6 @@ fn ffi_four_epoch_failover_s1_drain_vcu_and_tamper_resistance() {
     assert_eq!(vcu, 60);
     assert_eq!(is_s1, 0);
 
-    // VCU budget overflow check: 2x SLH-DSA inputs (120 VCU) against a 100-VCU remaining block budget!
     let mut tight_budget_policy = ffi_policy;
     tight_budget_policy.max_vcu_budget = 100;
     let two_slh_inputs = [tx_in_e4[0], tx_in_e4[0]];
@@ -443,7 +432,7 @@ fn ffi_four_epoch_failover_s1_drain_vcu_and_tamper_resistance() {
 }
 
 #[test]
-fn ffi_bip441_collision_free_0xc8_0xca_leaf_profile() {
+fn ffi_canonical_0xc8_0xca_vs_legacy_v030_0xc2_0xc4_leaf_profile() {
     let seed = mnemonic_to_bip39_seed(TEST_MNEMONIC, "");
     let master = MasterExtendedSeed::from_bip39_seed(&seed).expect("valid master");
     let bundle = derive_address_bundle(
@@ -477,8 +466,8 @@ fn ffi_bip441_collision_free_0xc8_0xca_leaf_profile() {
     slh_script.extend_from_slice(&slh_commit);
     slh_script.push(OP_CHECKAGILESIG);
 
-    let h_ml = tapleaf_hash(BITAGILE_LEAF_LATTICE_BIP441_COMPAT, &ml_script);
-    let h_slh = tapleaf_hash(BITAGILE_LEAF_HASH_BIP441_COMPAT, &slh_script);
+    let h_ml = tapleaf_hash(BITAGILE_LEAF_LATTICE_LEGACY_V030, &ml_script);
+    let h_slh = tapleaf_hash(BITAGILE_LEAF_HASH_LEGACY_V030, &slh_script);
     let mut root = [0u8; 32];
     assert_eq!(
         bitagile_compute_tapbranch_hash(h_ml.as_ptr(), h_slh.as_ptr(), root.as_mut_ptr()),
@@ -486,8 +475,8 @@ fn ffi_bip441_collision_free_0xc8_0xca_leaf_profile() {
     );
     assert_eq!(root, tapbranch_hash(&h_ml, &h_slh));
 
-    let cb_ml = CompactControlBlock::new(BITAGILE_LEAF_LATTICE_BIP441_COMPAT, vec![h_slh])
-        .expect("0xc8 cb")
+    let cb_ml = CompactControlBlock::new(BITAGILE_LEAF_LATTICE_LEGACY_V030, vec![h_slh])
+        .expect("0xc2 cb")
         .to_bytes();
     let ml_sig = MlDsa44Suite
         .sign(&bundle.mldsa44.secret_key, &SignContext::stateless(sighash))
@@ -496,7 +485,7 @@ fn ffi_bip441_collision_free_0xc8_0xca_leaf_profile() {
     let stack = vec![ml_sig, bundle.mldsa44.public_key.clone(), ml_script, cb_ml];
     let stack_slices = to_ffi_slices(&stack);
 
-    // Under default (0xc2, 0xc4) profile, 0xc8 MUST be rejected as unsupported!
+    // Under canonical v0.3.1 default (0xc8, 0xca) profile, legacy 0xc2 MUST be rejected as unsupported!
     let default_policy = BitAgilePolicyConfig::default();
     let mut vcu = 0u32;
     let mut is_s1 = 0u8;
@@ -513,9 +502,9 @@ fn ffi_bip441_collision_free_0xc8_0xca_leaf_profile() {
         BITAGILE_ERR_UNSUPPORTED_SUITE
     );
 
-    // Under BITAGILE_LEAF_PROFILE_BIP441_COMPAT (0xc8, 0xca), 0xc8 verifies cleanly with 15 VCU!
-    let compat_policy = BitAgilePolicyConfig {
-        leaf_profile: BITAGILE_LEAF_PROFILE_BIP441_COMPAT,
+    // Under BITAGILE_LEAF_PROFILE_LEGACY_V030 (0xc2, 0xc4), 0xc2 verifies cleanly with 15 + 5 = 20 VCU!
+    let legacy_policy = BitAgilePolicyConfig {
+        leaf_profile: BITAGILE_LEAF_PROFILE_LEGACY_V030,
         state_classical: BITAGILE_STATE_ACTIVE_S0,
         state_lattice: BITAGILE_STATE_ISOLATED_S1,
         state_hash: BITAGILE_STATE_ACTIVE_S0,
@@ -536,12 +525,12 @@ fn ffi_bip441_collision_free_0xc8_0xca_leaf_profile() {
             tx_in.len(),
             p2mr_out_slices.as_ptr(),
             p2mr_out_slices.len(),
-            &compat_policy,
+            &legacy_policy,
             &mut vcu,
             &mut is_s1,
         ),
         BITAGILE_OK
     );
-    assert_eq!(vcu, 20); // 15 VCU ML-DSA-44 + 5 VCU S1 surcharge
+    assert_eq!(vcu, 20);
     assert_eq!(is_s1, 1);
 }
