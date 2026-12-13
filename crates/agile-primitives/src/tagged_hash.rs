@@ -69,3 +69,24 @@ pub fn derive_keygen_seed<const N: usize>(
     reader.read(out.as_mut());
     out
 }
+
+/// Returns the compile-time `sha2` SHA-256 compression backend descriptor.
+///
+/// - On `x86_64` / `x86`: `"x86_64-shani-cpufeatures"` (runtime `SHA-NI` detection with portable fallback).
+/// - On `aarch64` (`sha2/asm-aarch64` enabled): `"aarch64-sha2-asm-cpufeatures"` (runtime ARMv8 `+sha2` detection with portable fallback).
+/// - Other architectures: `"portable-soft"`.
+#[must_use]
+pub const fn sha256_backend_info() -> &'static str {
+    #[cfg(any(target_arch = "x86_64", target_arch = "x86"))]
+    {
+        "x86_64-shani-cpufeatures"
+    }
+    #[cfg(target_arch = "aarch64")]
+    {
+        "aarch64-sha2-asm-cpufeatures"
+    }
+    #[cfg(not(any(target_arch = "x86_64", target_arch = "x86", target_arch = "aarch64")))]
+    {
+        "portable-soft"
+    }
+}

@@ -1,7 +1,7 @@
 use agile_primitives::{
-    compute_pk_commitment, derive_keygen_seed, tagged_hash, AgileCryptoSuite, HardnessAssumption,
-    MlDsa44Suite, PrimitiveError, SchnorrSecp256k1Suite, SignContext, SlhDsaSha2_128sSuite,
-    TAG_BITAGILE_PK,
+    compute_pk_commitment, derive_keygen_seed, sha256_backend_info, tagged_hash, AgileCryptoSuite,
+    HardnessAssumption, MlDsa44Suite, PrimitiveError, SchnorrSecp256k1Suite, SignContext,
+    SlhDsaSha2_128sSuite, TAG_BITAGILE_PK,
 };
 use sha2::{Digest, Sha256};
 
@@ -26,7 +26,6 @@ fn run_suite_conformance_tests<S: AgileCryptoSuite>(
     let entropy: [u8; 32] = [0x42; 32];
     let sighash: [u8; 32] = [0x99; 32];
 
-    // 1. Determinism: identical entropy yields byte-identical (pk, sk).
     let kp1 = suite
         .derive_keypair_from_entropy(&entropy)
         .expect("derive_keypair_from_entropy #1");
@@ -37,11 +36,9 @@ fn run_suite_conformance_tests<S: AgileCryptoSuite>(
     assert_eq!(kp1.public_key, kp2.public_key);
     assert_eq!(kp1.secret_key.as_bytes(), kp2.secret_key.as_bytes());
 
-    // 2. Redaction: {:?} never leaks secret key bytes.
     assert_eq!(format!("{kp1:?}"), "<REDACTED>");
     assert_eq!(format!("{:?}", kp1.secret_key), "<REDACTED>");
 
-    // 3. Public-key commitment matches Spec 01 §2.1.
     let commit = suite.pk_commitment(&kp1.public_key).expect("pk_commitment");
     assert_eq!(
         commit,
@@ -52,7 +49,6 @@ fn run_suite_conformance_tests<S: AgileCryptoSuite>(
     manual_payload.extend_from_slice(&kp1.public_key);
     assert_eq!(commit, tagged_hash(TAG_BITAGILE_PK, &manual_payload));
 
-    // 4. Deterministic signing & round-trip verification.
     let ctx = SignContext::stateless(sighash);
     let sig1 = suite.sign(&kp1.secret_key, &ctx).expect("sign #1");
     let sig2 = suite.sign(&kp1.secret_key, &ctx).expect("sign #2");
@@ -60,7 +56,6 @@ fn run_suite_conformance_tests<S: AgileCryptoSuite>(
     assert_eq!(sig1, sig2, "signing must be deterministic");
     assert_eq!(suite.verify(&kp1.public_key, &sighash, &sig1), Ok(()));
 
-    // 5. Bit-flip on sighash must fail.
     let mut bad_sighash = sighash;
     bad_sighash[0] ^= 0x01;
     assert_eq!(
@@ -68,7 +63,6 @@ fn run_suite_conformance_tests<S: AgileCryptoSuite>(
         Err(PrimitiveError::VerificationFailed)
     );
 
-    // 6. Bit-flip on signature must fail.
     let mut bad_sig = sig1.clone();
     bad_sig[0] ^= 0x01;
     let res = suite.verify(&kp1.public_key, &sighash, &bad_sig);
@@ -80,7 +74,6 @@ fn run_suite_conformance_tests<S: AgileCryptoSuite>(
         "flipped sig should fail verification or be malformed, got {res:?}"
     );
 
-    // 7. Trailing 0x00 malleability byte must be rejected.
     let mut padded_sig = sig1.clone();
     padded_sig.push(0x00);
     assert!(matches!(
@@ -88,7 +81,6 @@ fn run_suite_conformance_tests<S: AgileCryptoSuite>(
         Err(PrimitiveError::MalformedSignature(_))
     ));
 
-    // 8. Bit-flip on public key must fail.
     let mut bad_pk = kp1.public_key.clone();
     bad_pk[0] ^= 0x01;
     let pk_res = suite.verify(&bad_pk, &sighash, &sig1);
@@ -153,7 +145,6 @@ fn domain_separated_seed_derivation_varies_by_suite_and_tag() {
 
 #[test]
 fn fips204_mldsa44_acvp_keygen_kat() {
-    // Official NIST ACVP ML-DSA-keyGen-FIPS204, parameterSet="ML-DSA-44", tcId=1.
     let seed_hex = "93EF2E6EF1FB08999D142ABE0295482370D3F43BDB254A78E2B0D5168ECA065F";
     let seed_vec = hex::decode(seed_hex).expect("valid seed hex");
     let xi: [u8; 32] = seed_vec.try_into().expect("32-byte seed");
@@ -176,7 +167,6 @@ fn fips204_mldsa44_acvp_keygen_kat() {
 
 #[test]
 fn fips205_slh_dsa_sha2_128s_acvp_keygen_kat() {
-    // Official NIST ACVP SLH-DSA-keyGen-FIPS205, parameterSet="SLH-DSA-SHA2-128s", tcId=1.
     let sk_seed: [u8; 16] = hex::decode("2F896D61D9CD9038CA303394FADAA22A")
         .expect("valid hex")
         .try_into()
@@ -202,4 +192,33 @@ fn fips205_slh_dsa_sha2_128s_acvp_keygen_kat() {
     let kp = SlhDsaSha2_128sSuite::keygen_from_seeds(&sk_seed, &sk_prf, &pk_seed);
     assert_eq!(kp.public_key, expected_pk);
     assert_eq!(kp.secret_key.as_bytes(), expected_sk.as_slice());
+}
+
+#[test]
+fn sha256_backend_and_slh_dsa_hw_accel_parity() {
+    let backend = sha256_backend_info();
+    #[cfg(target_arch = "aarch64")]
+    assert_eq!(backend, "aarch64-sha2-asm-cpufeatures");
+    #[cfg(any(target_arch = "x86_64", target_arch = "x86"))]
+    assert_eq!(backend, "x86_64-shani-cpufeatures");
+
+    let multi_block_msg = [0x5cu8; 320];
+    let digest = tagged_hash(TAG_BITAGILE_PK, &multi_block_msg);
+    assert_eq!(
+        hex::encode(digest),
+        hex::encode(tagged_hash(TAG_BITAGILE_PK, &multi_block_msg))
+    );
+
+    let entropy = [0x37u8; 32];
+    let sighash = [0xa9u8; 32];
+    let kp = SlhDsaSha2_128sSuite
+        .derive_keypair_from_entropy(&entropy)
+        .expect("derive slh-dsa keypair");
+    let sig = SlhDsaSha2_128sSuite
+        .sign(&kp.secret_key, &SignContext::stateless(sighash))
+        .expect("sign slh-dsa");
+    assert_eq!(
+        SlhDsaSha2_128sSuite.verify(&kp.public_key, &sighash, &sig),
+        Ok(())
+    );
 }

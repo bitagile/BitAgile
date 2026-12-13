@@ -6,6 +6,8 @@ on:
       - main
       - "feat/**"
       - "ci/**"
+      - "perf/**"
+      - "spec/**"
   pull_request:
   workflow_dispatch:
     inputs:
@@ -128,9 +130,17 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-  reproducible-linux-verifier-check:
-    name: Reproducible libbitagile_verify.a Build Check (Linux x86_64)
-    runs-on: ubuntu-24.04
+  reproducible-verifier-check:
+    name: Reproducible libbitagile_verify.a Build Check (${{ matrix.platform_id }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform_id: x86_64-linux
+          - os: macos-15
+            platform_id: aarch64-macos
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -149,14 +159,17 @@ jobs:
           ZERO_AR_DATE: "1"
         run: |
           set -euo pipefail
-          DET_FLAGS="--remap-path-prefix=${GITHUB_WORKSPACE}=/bitagile --remap-path-prefix=${HOME}/.cargo=/cargo -C codegen-units=1"
-          RUSTFLAGS="${DET_FLAGS}" CARGO_TARGET_DIR=/tmp/bitagile-repro-a \
-            cargo build --release --locked --offline -p bitagile-ffi
-          RUSTFLAGS="${DET_FLAGS}" CARGO_TARGET_DIR=/tmp/bitagile-repro-b \
-            cargo build --release --locked --offline -p bitagile-ffi
+          for sfx in a b; do
+            TDIR="/tmp/bitagile-repro-${sfx}"
+            rm -rf "${TDIR}"
+            DET_RUST="--remap-path-prefix=${GITHUB_WORKSPACE}=/bitagile --remap-path-prefix=${HOME}/.cargo=/cargo --remap-path-prefix=${TDIR}=/target -C codegen-units=1"
+            DET_CC="-g0 -fno-ident -ffile-prefix-map=${GITHUB_WORKSPACE}=/bitagile -ffile-prefix-map=${HOME}/.cargo=/cargo -ffile-prefix-map=${TDIR}=/target"
+            CFLAGS="${DET_CC}" RUSTFLAGS="${DET_RUST}" CARGO_TARGET_DIR="${TDIR}" \
+              cargo build --release --locked --offline -p bitagile-ffi
+          done
 
-          SHA_A="$(sha256sum /tmp/bitagile-repro-a/release/libbitagile_verify.a | awk '{print $1}')"
-          SHA_B="$(sha256sum /tmp/bitagile-repro-b/release/libbitagile_verify.a | awk '{print $1}')"
-          echo "Build A SHA-256: ${SHA_A}"
-          echo "Build B SHA-256: ${SHA_B}"
+          SHA_A="$(shasum -a 256 /tmp/bitagile-repro-a/release/libbitagile_verify.a | awk '{print $1}')"
+          SHA_B="$(shasum -a 256 /tmp/bitagile-repro-b/release/libbitagile_verify.a | awk '{print $1}')"
+          echo "Build A (${{ matrix.platform_id }}) SHA-256: ${SHA_A}"
+          echo "Build B (${{ matrix.platform_id }}) SHA-256: ${SHA_B}"
           test "${SHA_A}" = "${SHA_B}"
