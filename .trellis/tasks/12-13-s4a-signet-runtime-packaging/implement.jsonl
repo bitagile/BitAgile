@@ -1,0 +1,4 @@
+{"file": "docs/specs/02-lifecycle-circuit-breaker.md", "reason": "Scheduled sunset heights, canary fast-track grace blocks, and S0/S1/S2 rules"}
+{"file": "docs/specs/04-mvp-engineering-spec.md", "reason": "C-FFI safety contract and reproducible artifact hash recording"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Integer-only consensus logic, reproducible builds, and sanitizer requirements"}
+{"file": ".trellis/tasks/12-13-sprint4-public-signet-demo/design.md", "reason": "Parent architecture and disjoint path boundaries"}

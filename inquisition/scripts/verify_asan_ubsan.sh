@@ -27,7 +27,7 @@ cargo run --release --locked --offline -p bitagile-ffi \
 
 INQ_SRC="${INQUISITION_DIR:-/tmp/inq-ext/inquisition}"
 if [[ -d "${INQ_SRC}/.git" ]]; then
-  echo "=== [3/4] Verifying 0001 & 0002 patches + binana.py codegen against Bitcoin Inquisition 29.x ==="
+  echo "=== [3/4] Verifying patches (0001..0003) + binana.py codegen against Bitcoin Inquisition 29.x ==="
   PATCH_VERIFY_DIR="${WORK_TMP}/inq-apply-check"
   rm -rf "${PATCH_VERIFY_DIR}"
   cp -R "${INQ_SRC}" "${PATCH_VERIFY_DIR}"
@@ -35,13 +35,17 @@ if [[ -d "${INQ_SRC}/.git" ]]; then
   git -C "${PATCH_VERIFY_DIR}" apply "${REPO_ROOT}/inquisition/patches/0001-bip360-p2mr-v0.13-heretical.patch"
   git -C "${PATCH_VERIFY_DIR}" apply --check "${REPO_ROOT}/inquisition/patches/0002-bitagile-ffi-lifecycle-vcu.patch"
   git -C "${PATCH_VERIFY_DIR}" apply "${REPO_ROOT}/inquisition/patches/0002-bitagile-ffi-lifecycle-vcu.patch"
+  if [[ -f "${REPO_ROOT}/inquisition/patches/0003-bitagile-signet-runtime-params.patch" ]]; then
+    git -C "${PATCH_VERIFY_DIR}" apply --check "${REPO_ROOT}/inquisition/patches/0003-bitagile-signet-runtime-params.patch"
+    git -C "${PATCH_VERIFY_DIR}" apply "${REPO_ROOT}/inquisition/patches/0003-bitagile-signet-runtime-params.patch"
+  fi
   python3 "${PATCH_VERIFY_DIR}/src/binana.py" \
     "${PATCH_VERIFY_DIR}/src/binana" \
     "${WORK_TMP}/binana_generated.h" \
     "${WORK_TMP}/deployments_generated.json"
   grep -q "DEPLOYMENT_P2MR" "${WORK_TMP}/binana_generated.h"
   grep -q "DEPLOYMENT_BITAGILE" "${WORK_TMP}/binana_generated.h"
-  echo "  -> PASS (both patches apply cleanly onto Inquisition 29.x and binana.py generates P2MR + BITAGILE)"
+  echo "  -> PASS (all patches apply cleanly onto Inquisition 29.x and binana.py generates P2MR + BITAGILE)"
 else
   echo "=== [3/4] Skipping live Inquisition git apply check (INQUISITION_DIR not present at ${INQ_SRC}) ==="
 fi
