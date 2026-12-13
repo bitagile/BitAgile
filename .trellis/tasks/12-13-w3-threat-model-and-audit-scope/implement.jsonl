@@ -1,0 +1,4 @@
+{"file": "SECURITY.md", "reason": "Private disclosure channels and baseline scope"}
+{"file": "docs/credibility-plan.md", "reason": "Workstream W3 deliverables and M4/M5 exit criteria"}
+{"file": "docs/specs/02-lifecycle-circuit-breaker.md", "reason": "S0/S1/S2 transitions, exposed-key S2 freeze exception, and 80,000 VCU DoS model"}
+{"file": "docs/specs/04-mvp-engineering-spec.md", "reason": "Six C-FFI consensus safety rules (§3.2)"}
