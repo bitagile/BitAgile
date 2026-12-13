@@ -77,15 +77,20 @@ The protocol work (C2, C4) is a public good and is never monetized directly: no 
 | Task | Component | Status |
 | :--- | :--- | :--- |
 | `12-09-p1-stark-feasibility-spike` (P1a–P1d) | C5 | Done; P1d ADR and memo delivered, v0.3.0 spec edit follows |
-| `12-09-sprint1-primitives-p2mr-wallet` (s1a–s1c) | C1 | Ready for Gemini |
-| `12-09-s1d-bip360-conformance` | C1 | After s1b |
+| `12-09-sprint1-primitives-p2mr-wallet` (s1a–s1c) | C1 | Implemented in PRs #25–#27 (open for review) |
+| `12-09-s1d-bip360-conformance` | C1 | Implemented in PR #28 (open for review) |
 | `12-09-adoption-mvp-roadmap` (parent) | — | Owns this document |
-| ├─ `12-09-rl-lifecycle-bip-draft` | C2 | Ready for Gemini |
-| ├─ `12-09-rm-exposure-scanner-cli` | C3a | Ready for Gemini |
-| ├─ `12-09-r3-inquisition-research` | C4 | Ready for Gemini |
-| ├─ `12-09-r3-inquisition-deployment` | C4 | Placeholder; planned after the research task and Sprint 1 |
-| ├─ `12-09-rd1-exposure-dataset-pipeline` | Influence flagship ([`influence-plan.md`](./influence-plan.md) §3) | After Track M |
-| └─ `12-09-rd2-exposure-dashboard-site` | Influence flagship | Ready for Gemini (synthetic fixture) |
+| ├─ `12-09-rl-lifecycle-bip-draft` | C2 | Implemented in PR #29 (open for review) |
+| ├─ `12-09-rm-exposure-scanner-cli` | C3a | Implemented in PR #24 (open for review) |
+| ├─ `12-09-r3-inquisition-research` | C4 | Implemented in PR #30 (open for review) |
+| ├─ `12-09-r3-inquisition-deployment` | C4 | Implemented in PR #33 (open for review; upstream Inquisition PR gated on owner decision) |
+| ├─ `12-09-rd1-exposure-dataset-pipeline` | Influence flagship ([`influence-plan.md`](./influence-plan.md) §3) | Implemented in PR #31 (open for review) |
+| └─ `12-09-rd2-exposure-dashboard-site` | Influence flagship | Implemented in PR #32 (open for review; synthetic fixture) |
+| `12-13-sprint4-public-signet-demo` (parent) | C1–C4 | Planned (Milestone M4 public signet chaos demo & repro kit) |
+| ├─ `12-13-s4a-signet-runtime-packaging` | C4 | Ready after `r3-inquisition-deployment` (height/canary flags + reproducible `Dockerfile.signet`) |
+| ├─ `12-13-s4b-chaos-drill-and-benchmarks` | C1, C2, C4 | Ready in parallel with `s4a` (`bitagile-demo-cli` + `tests/sim_algo_compromise.py` + `WU`/`VCU` benchmarks) |
+| ├─ `12-13-s4c-public-signet-and-repro-kit` | C4 | After `s4a` & `s4b` (public Signet configs, faucet, `scripts/reproduce_signet_demo.sh`; VPS launch gated on owner) |
+| └─ `12-13-s4d-vectors-and-delving-post` | C1–C4 | After `s4b` & `s4c` (Signet repro vectors, Delving walkthrough draft, EN/ZH mining-pool briefings; posting gated on owner) |
 
 ## 7. Risks
 

@@ -1,0 +1,7 @@
+{"file": "docs/roadmap.md", "reason": "Roadmap R1 Sprint 4 prime deliverables, C1-C4 integration, and M4 gate"}
+{"file": "docs/credibility-plan.md", "reason": "Milestone M4 exit criteria, W2 reproducible evidence rules, and project pledges"}
+{"file": "docs/influence-plan.md", "reason": "Circle 1/4 communication rules, bilingual mining outreach, and no-hype constraints"}
+{"file": "docs/specs/01-bip-agile-p2mr-and-hd-wallet.md", "reason": "Witness v2 P2MR tree layout, leaf registry, and BIP-AgileHD derivation"}
+{"file": "docs/specs/02-lifecycle-circuit-breaker.md", "reason": "Normative S0/S1/S2 transitions, canary fast-track, S1 drain-only rule, and 80,000 VCU cap"}
+{"file": "docs/specs/04-mvp-engineering-spec.md", "reason": "C-FFI safety contract, reproducible artifact hashing, and chaos drill gates"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Determinism, reproducible builds, recorded artifact hashes, and 2D WU+VCU accounting"}

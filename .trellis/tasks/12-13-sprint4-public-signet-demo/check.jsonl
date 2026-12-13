@@ -1,0 +1,4 @@
+{"file": "docs/roadmap.md", "reason": "Verify Sprint 4 prime scope and third-party reproducibility gate"}
+{"file": "docs/credibility-plan.md", "reason": "Verify W2 reproducibility, M4 exit criterion, and pledge compliance"}
+{"file": "docs/specs/04-mvp-engineering-spec.md", "reason": "Verify artifact hash recording and three-break zero-address-change failover"}
+{"file": ".trellis/tasks/12-13-sprint4-public-signet-demo/prd.md", "reason": "Cross-child acceptance criteria to verify"}
