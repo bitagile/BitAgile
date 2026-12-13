@@ -1,0 +1,33 @@
+{
+  "id": "w3-threat-model-and-audit-scope",
+  "name": "w3-threat-model-and-audit-scope",
+  "title": "Credibility Plan W3: Formal Threat Model and External Security Review Scope Package",
+  "description": "Author docs/security/threat-model.md and docs/security/audit-scope.md covering agile-primitives, agile-p2mr-wallet, bitagile-ffi, and Bitcoin Inquisition consensus rules for Milestone M4/M5 external review.",
+  "status": "review",
+  "dev_type": "docs",
+  "scope": "security-w3",
+  "package": null,
+  "priority": "P0",
+  "creator": "isaac.liu",
+  "assignee": "isaac.liu",
+  "createdAt": "2026-12-13",
+  "completedAt": null,
+  "branch": "docs/w3-threat-model-and-audit-scope",
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [
+    "SECURITY.md",
+    "docs/credibility-plan.md",
+    "docs/specs/00-architecture-overview.md",
+    "docs/specs/01-bip-agile-p2mr-and-hd-wallet.md",
+    "docs/specs/02-lifecycle-circuit-breaker.md",
+    "docs/specs/04-mvp-engineering-spec.md"
+  ],
+  "notes": "Fulfils Credibility Plan Workstream W3 written threat model and external review scoping gate (M4 -> M5).",
+  "meta": {}
+}
