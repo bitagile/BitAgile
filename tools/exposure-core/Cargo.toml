@@ -1,0 +1,11 @@
+[package]
+name = "exposure-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Pure, I/O-free Bitcoin quantum key-exposure classification types and rules (BitAgile Track M / D1)"
+
+[dependencies]
+bitcoin = { version = "0.32", features = ["serde"] }
+hex = "0.4"
+serde = { version = "1", features = ["derive"] }
