@@ -1,0 +1,114 @@
+# Reproducible 3-Node Local BitAgile Signet Topology (`s4c`)
+# Builds directly from `./inquisition/docker/Dockerfile.signet` (pinned Debian Bookworm +
+# Bitcoin Inquisition 3db09a1b5821b049af295091055c39e0f80846c7 + patches 0001..0003).
+#
+# Security & Reproducibility Guarantees:
+# - Zero unpinned `:latest` images; all 3 services share the deterministic local build
+#   `bitagile/inquisition-signet:0.3.0-3db09a1`.
+# - Zero hardcoded `rpcpassword` credentials: RPC uses filesystem `.cookie` auth inside
+#   each service's isolated volume.
+# - Signer key separation: `seed-1` and `verifier` hold zero Signet block-signing keys.
+
+name: bitagile-signet-repro
+
+x-bitagile-signet-common: &signet-common
+  image: bitagile/inquisition-signet:0.3.0-3db09a1
+  build:
+    context: .
+    dockerfile: inquisition/docker/Dockerfile.signet
+  restart: "no"
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  signer:
+    <<: *signet-common
+    container_name: bitagile-signet-signer
+    command:
+      - -signet
+      - -server=1
+      - -txindex=1
+      - -signetchallenge=${BITAGILE_SIGNET_CHALLENGE_HEX:-51210279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f817982102c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee552ae}
+      - -bitagileleafprofile=${BITAGILE_LEAF_PROFILE:-default}
+      - -bitagilelifecycle=0xc0:${BITAGILE_C0_S1_HEIGHT:-10}:${BITAGILE_C0_S2_HEIGHT:-20}
+      - -bitagiles1surcharge=${BITAGILE_S1_VCU_SURCHARGE:-5}
+      - -bitagilecanary=${BITAGILE_LATTICE_SUITE_HEX:-0xc2}:${BITAGILE_CANARY_PK_COMMIT_HEX:-f31854a90d81d7cf4973c6f63a8458ff622a32048b99a319327c7a048b9158a4}:${BITAGILE_CANARY_GRACE_BLOCKS:-5}
+      - -bind=0.0.0.0:38333
+      - -rpcbind=127.0.0.1
+      - -rpcallowip=127.0.0.1
+    volumes:
+      - signer-data:/home/bitagile/.bitcoin
+    networks:
+      - signet-net
+    healthcheck:
+      test: ["CMD", "bitcoin-cli", "-signet", "getbitagileinfo"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  seed-1:
+    <<: *signet-common
+    container_name: bitagile-signet-seed-1
+    depends_on:
+      signer:
+        condition: service_healthy
+    command:
+      - -signet
+      - -server=1
+      - -txindex=1
+      - -connect=signer:38333
+      - -signetchallenge=${BITAGILE_SIGNET_CHALLENGE_HEX:-51210279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f817982102c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee552ae}
+      - -bitagileleafprofile=${BITAGILE_LEAF_PROFILE:-default}
+      - -bitagilelifecycle=0xc0:${BITAGILE_C0_S1_HEIGHT:-10}:${BITAGILE_C0_S2_HEIGHT:-20}
+      - -bitagiles1surcharge=${BITAGILE_S1_VCU_SURCHARGE:-5}
+      - -bitagilecanary=${BITAGILE_LATTICE_SUITE_HEX:-0xc2}:${BITAGILE_CANARY_PK_COMMIT_HEX:-f31854a90d81d7cf4973c6f63a8458ff622a32048b99a319327c7a048b9158a4}:${BITAGILE_CANARY_GRACE_BLOCKS:-5}
+      - -bind=0.0.0.0:38333
+      - -rpcbind=127.0.0.1
+      - -rpcallowip=127.0.0.1
+    volumes:
+      - seed1-data:/home/bitagile/.bitcoin
+    networks:
+      - signet-net
+    healthcheck:
+      test: ["CMD", "bitcoin-cli", "-signet", "getbitagileinfo"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  verifier:
+    <<: *signet-common
+    container_name: bitagile-signet-verifier
+    depends_on:
+      seed-1:
+        condition: service_healthy
+    command:
+      - -signet
+      - -server=1
+      - -txindex=1
+      - -connect=seed-1:38333
+      - -signetchallenge=${BITAGILE_SIGNET_CHALLENGE_HEX:-51210279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f817982102c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee552ae}
+      - -bitagileleafprofile=${BITAGILE_LEAF_PROFILE:-default}
+      - -bitagilelifecycle=0xc0:${BITAGILE_C0_S1_HEIGHT:-10}:${BITAGILE_C0_S2_HEIGHT:-20}
+      - -bitagiles1surcharge=${BITAGILE_S1_VCU_SURCHARGE:-5}
+      - -bitagilecanary=${BITAGILE_LATTICE_SUITE_HEX:-0xc2}:${BITAGILE_CANARY_PK_COMMIT_HEX:-f31854a90d81d7cf4973c6f63a8458ff622a32048b99a319327c7a048b9158a4}:${BITAGILE_CANARY_GRACE_BLOCKS:-5}
+      - -bind=0.0.0.0:38333
+      - -rpcbind=127.0.0.1
+      - -rpcallowip=127.0.0.1
+    volumes:
+      - verifier-data:/home/bitagile/.bitcoin
+    networks:
+      - signet-net
+    healthcheck:
+      test: ["CMD", "bitcoin-cli", "-signet", "getbitagileinfo"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  signer-data:
+  seed1-data:
+  verifier-data:
+
+networks:
+  signet-net:
+    driver: bridge

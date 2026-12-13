@@ -1,0 +1,903 @@
+From df8b5a3ffeb2b1e53bbedfcb189ea3dd4be73118 Mon Sep 17 00:00:00 2001
+From: "isaac.liu" <tearsofphoenix@icloud.com>
+Date: Sat, 12 Dec 2026 23:36:55 +0800
+Subject: [PATCH 2/2] bitagile: layer OP_CHECKAGILESIG C-FFI, S0/S1/S2
+ lifecycle, S1 drain rule, and 80k VCU cap
+
+Signed-off-by: isaac.liu <tearsofphoenix@icloud.com>
+---
+ CMakeLists.txt                           |   1 +
+ cmake/bitagile_rust.cmake                |  54 ++++
+ src/CMakeLists.txt                       |   1 +
+ src/binana/bitagile.json                 |   6 +
+ src/policy/policy.cpp                    |   9 +-
+ src/script/bitagile/bitagile_consensus.h | 328 +++++++++++++++++++++++
+ src/script/bitagile/bitagile_ffi.h       | 202 ++++++++++++++
+ src/script/interpreter.cpp               |  57 +++-
+ src/script/interpreter.h                 |  23 +-
+ src/validation.cpp                       |  68 +++++
+ 10 files changed, 746 insertions(+), 3 deletions(-)
+ create mode 100644 cmake/bitagile_rust.cmake
+ create mode 100644 src/binana/bitagile.json
+ create mode 100644 src/script/bitagile/bitagile_consensus.h
+ create mode 100644 src/script/bitagile/bitagile_ffi.h
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 2dd6b38..2f4af47 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -624,6 +624,7 @@ endif()
+ add_subdirectory(test)
+ add_subdirectory(doc)
+ 
++include(cmake/bitagile_rust.cmake)
+ add_subdirectory(src)
+ 
+ include(cmake/tests.cmake)
+diff --git a/cmake/bitagile_rust.cmake b/cmake/bitagile_rust.cmake
+new file mode 100644
+index 0000000..fac9d22
+--- /dev/null
++++ b/cmake/bitagile_rust.cmake
+@@ -0,0 +1,54 @@
++# CMake integration module linking BitAgile's Rust C-FFI static verifier
++# (`libbitagile_verify.a`) into Bitcoin Inquisition 29.x (`bitcoin_consensus`).
++#
++# Supports two modes:
++#   1. Prebuilt reproducible archive:
++#        cmake -B build -DBITAGILE_PREBUILT_LIB=/path/to/libbitagile_verify.a \
++#                       -DBITAGILE_INCLUDE_DIR=/path/to/inquisition/include
++#   2. Automatic Cargo build from a BitAgile workspace checkout:
++#        cmake -B build -DBITAGILE_WORKSPACE_ROOT=/path/to/BitAgile
++
++include_guard(GLOBAL)
++
++set(BITAGILE_WORKSPACE_ROOT "${CMAKE_SOURCE_DIR}/bitagile" CACHE PATH
++    "Path to BitAgile Cargo workspace root when building libbitagile_verify.a from source")
++set(BITAGILE_PREBUILT_LIB "" CACHE FILEPATH
++    "Optional path to a prebuilt reproducible libbitagile_verify.a archive")
++set(BITAGILE_INCLUDE_DIR "${CMAKE_SOURCE_DIR}/src/script/bitagile" CACHE PATH
++    "Directory containing bitagile_ffi.h")
++
++if(BITAGILE_PREBUILT_LIB)
++  if(NOT EXISTS "${BITAGILE_PREBUILT_LIB}")
++    message(FATAL_ERROR "BITAGILE_PREBUILT_LIB does not exist: ${BITAGILE_PREBUILT_LIB}")
++  endif()
++  set(_bitagile_archive "${BITAGILE_PREBUILT_LIB}")
++else()
++  find_program(CARGO_EXECUTABLE cargo REQUIRED)
++  set(_bitagile_target_dir "${CMAKE_BINARY_DIR}/bitagile-rust-target")
++  set(_bitagile_archive "${_bitagile_target_dir}/release/libbitagile_verify.a")
++
++  add_custom_command(
++    OUTPUT "${_bitagile_archive}"
++    COMMAND "${CMAKE_COMMAND}" -E env
++            "CARGO_TARGET_DIR=${_bitagile_target_dir}"
++            "${CARGO_EXECUTABLE}" build --release --locked --offline -p bitagile-ffi
++    WORKING_DIRECTORY "${BITAGILE_WORKSPACE_ROOT}"
++    COMMENT "Building reproducible Rust consensus verifier libbitagile_verify.a"
++    VERBATIM
++  )
++  add_custom_target(build_bitagile_verify_rust DEPENDS "${_bitagile_archive}")
++endif()
++
++add_library(bitagile_verify STATIC IMPORTED GLOBAL)
++set_target_properties(bitagile_verify PROPERTIES
++  IMPORTED_LOCATION "${_bitagile_archive}"
++  INTERFACE_INCLUDE_DIRECTORIES "${BITAGILE_INCLUDE_DIR}"
++)
++
++if(TARGET build_bitagile_verify_rust)
++  add_dependencies(bitagile_verify build_bitagile_verify_rust)
++endif()
++
++if(UNIX AND NOT APPLE)
++  target_link_libraries(bitagile_verify INTERFACE pthread dl)
++endif()
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 865167b..20e27ba 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -127,6 +127,7 @@ target_link_libraries(bitcoin_consensus
+     core_interface
+     bitcoin_crypto
+     secp256k1
++    bitagile_verify
+ )
+ add_dependencies(bitcoin_consensus generate_binana_info)
+ 
+diff --git a/src/binana/bitagile.json b/src/binana/bitagile.json
+new file mode 100644
+index 0000000..9a7d24f
+--- /dev/null
++++ b/src/binana/bitagile.json
+@@ -0,0 +1,6 @@
++{
++    "binana": [2026, 361, 0],
++    "deployment": "BITAGILE",
++    "scriptverify": true,
++    "scriptverify_discourage": true
++}
+diff --git a/src/policy/policy.cpp b/src/policy/policy.cpp
+index a43f449..8729057 100644
+--- a/src/policy/policy.cpp
++++ b/src/policy/policy.cpp
+@@ -324,10 +324,17 @@ bool IsWitnessStandard(const CTransaction& tx, const CCoinsViewCache& mapInputs)
+             if (control_block.empty() || (control_block[0] & 1) != 1) {
+                 return false;
+             }
+-            if ((control_block[0] & TAPROOT_LEAF_MASK) == TAPROOT_LEAF_TAPSCRIPT) {
++            const uint8_t p2mr_leaf_ver = control_block[0] & TAPROOT_LEAF_MASK;
++            if (p2mr_leaf_ver == TAPROOT_LEAF_TAPSCRIPT) {
+                 for (const auto& item : stack) {
+                     if (item.size() > MAX_STANDARD_TAPSCRIPT_STACK_ITEM_SIZE) return false;
+                 }
++            } else if (p2mr_leaf_ver == 0xc2 || p2mr_leaf_ver == 0xc4 ||
++                       p2mr_leaf_ver == 0xc8 || p2mr_leaf_ver == 0xca) {
++                if (control_block.size() < 33 || stack.size() != 2) return false;
++                for (const auto& item : stack) {
++                    if (item.size() > 16384) return false;
++                }
+             }
+         }
+     }
+diff --git a/src/script/bitagile/bitagile_consensus.h b/src/script/bitagile/bitagile_consensus.h
+new file mode 100644
+index 0000000..4ea50e7
+--- /dev/null
++++ b/src/script/bitagile/bitagile_consensus.h
+@@ -0,0 +1,328 @@
++#ifndef BITAGILE_CONSENSUS_H
++#define BITAGILE_CONSENSUS_H
++
++#include "bitagile_ffi.h"
++
++#include <atomic>
++#include <cstddef>
++#include <cstdint>
++#include <string>
++#include <vector>
++
++namespace bitagile {
++
++/** Serialized witness stack for a single transaction input. */
++struct WitnessStack {
++    std::vector<std::vector<uint8_t>> items;
++};
++
++/** Minimal consensus input view used by Inquisition ConnectBlock / VerifyWitnessProgram hooks. */
++struct ConsensusTxInput {
++    std::vector<uint8_t> prevout_script_pubkey;
++    uint8_t sighash_32[32];
++    WitnessStack witness;
++};
++
++/** Minimal consensus transaction view for transaction & block-level validation. */
++struct ConsensusTransaction {
++    bool is_coinbase{false};
++    std::vector<ConsensusTxInput> vin;
++    std::vector<std::vector<uint8_t>> vout_script_pubkeys;
++};
++
++/** Result of transaction or block consensus evaluation. */
++struct ConsensusResult {
++    bool ok{false};
++    int32_t ffi_code{BITAGILE_OK};
++    uint32_t consumed_vcu{0};
++    bool s1_drain_enforced{false};
++    std::string reject_reason;
++};
++
++/** Returns true iff `spk` is a 34-byte Witness v2 P2MR scriptPubKey: `OP_2 (0x52) OP_PUSHBYTES_32 (0x20) <32B>`. */
++inline bool IsWitnessV2P2mrScriptPubKey(const std::vector<uint8_t>& spk) noexcept {
++    return spk.size() == 34 && spk[0] == 0x52 && spk[1] == 0x20;
++}
++
++/** Returns true iff `leaf_version` is an active BitAgile post-quantum leaf under `policy`. */
++inline bool IsActiveAgilePqcLeafVersion(uint8_t leaf_version, const BitAgilePolicyConfig& policy) noexcept {
++    if (policy.leaf_profile == BITAGILE_LEAF_PROFILE_BIP441_COMPAT) {
++        return leaf_version == BITAGILE_LEAF_LATTICE_BIP441_COMPAT ||
++               leaf_version == BITAGILE_LEAF_HASH_BIP441_COMPAT;
++    }
++    return leaf_version == BITAGILE_LEAF_LATTICE_DEFAULT ||
++           leaf_version == BITAGILE_LEAF_HASH_DEFAULT;
++}
++
++/** Maps deterministic FFI error codes to Inquisition consensus reject strings. */
++inline const char* RejectReasonForFfiError(int32_t code) noexcept {
++    switch (code) {
++        case BITAGILE_OK:
++            return "";
++        case BITAGILE_ERR_PANIC:
++            return "bitagile-ffi-internal-panic";
++        case BITAGILE_ERR_NULL_OR_BOUNDS:
++            return "bad-witness-bounds";
++        case BITAGILE_ERR_MALFORMED_CONTROL_BLOCK:
++            return "bad-p2mr-control-block";
++        case BITAGILE_ERR_MERKLE_ROOT_MISMATCH:
++            return "witness-program-mismatch";
++        case BITAGILE_ERR_UNSUPPORTED_SUITE:
++            return "bad-bitagile-suite";
++        case BITAGILE_ERR_SUITE_DISABLED:
++            return "mandatory-script-verify-flag-failed (SuiteDisabled)";
++        case BITAGILE_ERR_INVALID_S1_DRAIN_OUTPUT:
++            return "InvalidS1DrainOutput";
++        case BITAGILE_ERR_PK_COMMITMENT_MISMATCH:
++            return "bad-bitagile-pk-commitment";
++        case BITAGILE_ERR_SIG_VERIFICATION_FAILED:
++            return "mandatory-script-verify-flag-failed (SignatureVerificationFailed)";
++        case BITAGILE_ERR_VCU_BUDGET_EXCEEDED:
++            return "bad-blk-vcu";
++        case BITAGILE_ERR_MALFORMED_SCRIPT_OR_WITNESS:
++        default:
++            return "bad-p2mr-script-or-witness";
++    }
++}
++
++/**
++ * Evaluates a single Witness v2 P2MR input under either:
++ * - Part (a) plain BIP-360 v0.13.0 (`bitagile_active == false`, `0 <= m <= 128`), or
++ * - Part (b) BitAgile Signet consensus (`bitagile_active == true`, delegating 100% of
++ *   cryptography and Merkle verification to `libbitagile_verify.a`).
++ */
++inline ConsensusResult EvaluateWitnessV2Input(
++    const ConsensusTxInput& input,
++    bool p2mr_active,
++    bool bitagile_active,
++    bool discourage_upgradable_taproot_version,
++    const BitAgilePolicyConfig& policy
++) {
++    if (!IsWitnessV2P2mrScriptPubKey(input.prevout_script_pubkey)) {
++        return {false, BITAGILE_ERR_MALFORMED_SCRIPT_OR_WITNESS, 0, false, "not-witness-v2-p2mr"};
++    }
++    if (!p2mr_active) {
++        return {true, BITAGILE_OK, 0, false, ""};
++    }
++
++    const auto& raw_items = input.witness.items;
++    if (raw_items.empty()) {
++        return {false, BITAGILE_ERR_MALFORMED_SCRIPT_OR_WITNESS, 0, false, "witness-program-empty"};
++    }
++
++    // Strip optional BIP-341 annex (tag 0x50) when >= 2 stack items exist.
++    size_t effective_count = raw_items.size();
++    if (effective_count >= 2 && !raw_items.back().empty() && raw_items.back()[0] == 0x50) {
++        effective_count -= 1;
++    }
++    if (effective_count < 2) {
++        return {false, BITAGILE_ERR_MALFORMED_SCRIPT_OR_WITNESS, 0, false, "p2mr-annex-only-or-too-few-items"};
++    }
++
++    const auto& control = raw_items[effective_count - 1];
++    const auto& script = raw_items[effective_count - 2];
++    const uint8_t* program_32 = input.prevout_script_pubkey.data() + 2;
++
++    uint8_t leaf_version = 0;
++    const uint8_t allow_depth_zero = (!bitagile_active ||
++        (!control.empty() && (control[0] & 0xfeU) == BITAGILE_LEAF_CLASSICAL)) ? 1U : 0U;
++
++    const int32_t root_rc = bitagile_verify_p2mr_root(
++        control.empty() ? static_cast<const uint8_t*>(&leaf_version) : control.data(),
++        control.empty() ? 0 : control.size(),
++        script.empty() ? static_cast<const uint8_t*>(&leaf_version) : script.data(),
++        script.size(),
++        program_32,
++        allow_depth_zero,
++        &leaf_version
++    );
++    if (root_rc != BITAGILE_OK) {
++        return {false, root_rc, 0, false, RejectReasonForFfiError(root_rc)};
++    }
++
++    // Classical 0xc0 leaf path (BIP-360 v0.13.0 tapscript).
++    if (leaf_version == BITAGILE_LEAF_CLASSICAL) {
++        // Check 520-byte push ceiling on 0xc0 witness items.
++        for (size_t i = 0; i + 2 < effective_count; ++i) {
++            if (raw_items[i].size() > 520) {
++                return {false, BITAGILE_ERR_NULL_OR_BOUNDS, 0, false, "push-size"};
++            }
++        }
++        // Standard 34-byte 0x20 <32B xonly_pk> OP_CHECKSIG (0xac).
++        if (script.size() == 34 && script[0] == 0x20 && script[33] == 0xac) {
++            if (effective_count != 3) {
++                return {false, BITAGILE_ERR_MALFORMED_SCRIPT_OR_WITNESS, 0, false, "cleanstack-or-missing-sig"};
++            }
++            const auto& sig = raw_items[0];
++            if (sig.empty()) {
++                return {false, BITAGILE_ERR_SIG_VERIFICATION_FAILED, 0, false, "eval-false-empty-sig"};
++            }
++            BitAgilePolicyConfig eff_policy = policy;
++            if (!bitagile_active) {
++                eff_policy.state_classical = BITAGILE_STATE_ACTIVE_S0;
++                eff_policy.s1_vcu_surcharge = 0;
++            }
++            uint32_t vcu = 0;
++            uint8_t is_s1 = 0;
++            const int32_t sig_rc = bitagile_verify_schnorr_tapscript(
++                script.data() + 1,
++                input.sighash_32,
++                sig.data(),
++                sig.size(),
++                &eff_policy,
++                &vcu,
++                &is_s1
++            );
++            if (sig_rc != BITAGILE_OK) {
++                return {false, sig_rc, 0, false, RejectReasonForFfiError(sig_rc)};
++            }
++            return {true, BITAGILE_OK, bitagile_active ? vcu : 0U, is_s1 != 0, ""};
++        }
++        return {false, BITAGILE_ERR_MALFORMED_SCRIPT_OR_WITNESS, 0, false, "unsupported-tapscript-in-minimal-harness"};
++    }
++
++    // BitAgile post-quantum leaf path (0xc2/0xc4 or 0xc8/0xca).
++    if (bitagile_active && IsActiveAgilePqcLeafVersion(leaf_version, policy)) {
++        if (control.size() < 33) {
++            return {false, BITAGILE_ERR_MALFORMED_CONTROL_BLOCK, 0, false, "bitagile-pqc-requires-depth-ge-1"};
++        }
++        if (effective_count != 4) {
++            return {false, BITAGILE_ERR_MALFORMED_SCRIPT_OR_WITNESS, 0, false, "bitagile-pqc-witness-count"};
++        }
++        if (script.size() != 36 || script[0] != 0x01 || script[2] != 0x20 || script[35] != 0xba) {
++            return {false, BITAGILE_ERR_MALFORMED_SCRIPT_OR_WITNESS, 0, false, "bitagile-pqc-leaf-template"};
++        }
++        const uint8_t alg_tag = script[1];
++        const uint8_t* pk_commit_32 = script.data() + 3;
++        const auto& sig = raw_items[0];
++        const auto& raw_pk = raw_items[1];
++
++        uint32_t vcu = 0;
++        uint8_t is_s1 = 0;
++        const int32_t pq_rc = bitagile_verify_op_checkagilesig(
++            leaf_version,
++            alg_tag,
++            pk_commit_32,
++            32,
++            raw_pk.empty() ? &alg_tag : raw_pk.data(),
++            raw_pk.size(),
++            input.sighash_32,
++            sig.empty() ? &alg_tag : sig.data(),
++            sig.size(),
++            &policy,
++            &vcu,
++            &is_s1
++        );
++        if (pq_rc != BITAGILE_OK) {
++            return {false, pq_rc, 0, false, RejectReasonForFfiError(pq_rc)};
++        }
++        return {true, BITAGILE_OK, vcu, is_s1 != 0, ""};
++    }
++
++    // Unknown upgradable leaf version under BIP-360:
++    if (discourage_upgradable_taproot_version) {
++        return {false, BITAGILE_ERR_UNSUPPORTED_SUITE, 0, false, "discourage-upgradable-taproot-version"};
++    }
++    return {true, BITAGILE_OK, 0, false, ""};
++}
++
++/**
++ * Validates a full Signet transaction through `bitagile-ffi`, enforcing `S0/S1/S2` suite states,
++ * the transaction-level `S1` Drain-Only Output Rule (`InvalidS1DrainOutput`), and VCU accounting.
++ */
++inline ConsensusResult ValidateSignetTransaction(
++    const ConsensusTransaction& tx,
++    bool p2mr_active,
++    bool bitagile_active,
++    const BitAgilePolicyConfig& policy
++) {
++    if (tx.is_coinbase) {
++        return {true, BITAGILE_OK, 0, false, ""};
++    }
++    if (tx.vin.empty()) {
++        return {false, BITAGILE_ERR_MALFORMED_SCRIPT_OR_WITNESS, 0, false, "bad-txns-vin-empty"};
++    }
++
++    // Prepare FFI output slices once for S1 drain-only validation.
++    static const uint8_t kEmptyByte = 0;
++    std::vector<BitAgileByteSlice> out_slices;
++    out_slices.reserve(tx.vout_script_pubkeys.size());
++    for (const auto& spk : tx.vout_script_pubkeys) {
++        out_slices.push_back(BitAgileByteSlice{
++            spk.empty() ? &kEmptyByte : spk.data(),
++            spk.size()
++        });
++    }
++
++    uint32_t tx_vcu = 0;
++    bool tx_has_s1 = false;
++
++    for (const auto& txin : tx.vin) {
++        const auto in_res = EvaluateWitnessV2Input(txin, p2mr_active, bitagile_active, false, policy);
++        if (!in_res.ok) {
++            return in_res;
++        }
++        if (in_res.s1_drain_enforced) {
++            tx_has_s1 = true;
++        }
++        const uint32_t cap = (policy.max_vcu_budget == 0) ? BITAGILE_MAX_BLOCK_VCU : policy.max_vcu_budget;
++        if (in_res.consumed_vcu > cap || tx_vcu > cap - in_res.consumed_vcu) {
++            return {false, BITAGILE_ERR_VCU_BUDGET_EXCEEDED, tx_vcu + in_res.consumed_vcu, tx_has_s1, "bad-blk-vcu"};
++        }
++        tx_vcu += in_res.consumed_vcu;
++    }
++
++    if (bitagile_active && tx_has_s1) {
++        const BitAgileByteSlice dummy_slice{&kEmptyByte, 0};
++        const int32_t drain_rc = bitagile_check_s1_drain_outputs(
++            out_slices.empty() ? &dummy_slice : out_slices.data(),
++            out_slices.size()
++        );
++        if (drain_rc != BITAGILE_OK) {
++            return {false, drain_rc, tx_vcu, true, RejectReasonForFfiError(drain_rc)};
++        }
++    }
++
++    return {true, BITAGILE_OK, tx_vcu, tx_has_s1, ""};
++}
++
++/**
++ * Validates a full Signet block (`ConnectBlock` simulation), enforcing per-transaction consensus
++ * rules plus the atomic block-wide `80,000 VCU` ceiling (`bad-blk-vcu`).
++ */
++inline ConsensusResult ConnectSignetBlock(
++    const std::vector<ConsensusTransaction>& block_txs,
++    bool p2mr_active,
++    bool bitagile_active,
++    const BitAgilePolicyConfig& policy
++) {
++    std::atomic<uint64_t> block_vcu{0};
++    const uint64_t block_cap = (policy.max_vcu_budget == 0) ? BITAGILE_MAX_BLOCK_VCU : policy.max_vcu_budget;
++    bool any_s1_drain = false;
++
++    for (const auto& tx : block_txs) {
++        const auto tx_res = ValidateSignetTransaction(tx, p2mr_active, bitagile_active, policy);
++        if (!tx_res.ok) {
++            return tx_res;
++        }
++        if (tx_res.s1_drain_enforced) {
++            any_s1_drain = true;
++        }
++        const uint64_t updated = block_vcu.fetch_add(tx_res.consumed_vcu, std::memory_order_relaxed) + tx_res.consumed_vcu;
++        if (bitagile_active && updated > block_cap) {
++            return {
++                false,
++                BITAGILE_ERR_VCU_BUDGET_EXCEEDED,
++                static_cast<uint32_t>(updated),
++                any_s1_drain,
++                "bad-blk-vcu"
++            };
++        }
++    }
++
++    return {true, BITAGILE_OK, static_cast<uint32_t>(block_vcu.load()), any_s1_drain, ""};
++}
++
++} // namespace bitagile
++
++#endif /* BITAGILE_CONSENSUS_H */
+diff --git a/src/script/bitagile/bitagile_ffi.h b/src/script/bitagile/bitagile_ffi.h
+new file mode 100644
+index 0000000..b67fd8f
+--- /dev/null
++++ b/src/script/bitagile/bitagile_ffi.h
+@@ -0,0 +1,202 @@
++#ifndef BITAGILE_FFI_H
++#define BITAGILE_FFI_H
++
++#include <stddef.h>
++#include <stdint.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++/** C ABI version returned by bitagile_abi_version(). */
++#define BITAGILE_ABI_VERSION 1U
++
++/** Hard per-buffer ceiling enforced before constructing any Rust slice (Spec 04 §3.2 rule 2). */
++#define BITAGILE_FFI_MAX_SLICE_BYTES 65536U
++
++/** Maximum witness element size inside BitAgile post-quantum leaves (Spec 01 §2.1: 16 KiB). */
++#define BITAGILE_MAX_WITNESS_ELEMENT_BYTES 16384U
++
++/** BIP-360 maximum Merkle path depth (0 <= m <= 128 for plain BIP-360; 1 <= m <= 128 for BitAgile). */
++#define BITAGILE_MAX_MERKLE_DEPTH 128U
++
++/** Per-block Verification Cost Unit ceiling (Spec 02 §4: 80,000 VCU = 400 ms worst-case). */
++#define BITAGILE_MAX_BLOCK_VCU 80000U
++
++/* Deterministic integer status codes (Spec 04 §3.2). */
++#define BITAGILE_OK                              0
++#define BITAGILE_ERR_PANIC                      (-1)
++#define BITAGILE_ERR_NULL_OR_BOUNDS             (-2)
++#define BITAGILE_ERR_MALFORMED_CONTROL_BLOCK    (-3)
++#define BITAGILE_ERR_MERKLE_ROOT_MISMATCH       (-4)
++#define BITAGILE_ERR_UNSUPPORTED_SUITE          (-5)
++#define BITAGILE_ERR_SUITE_DISABLED             (-6)
++#define BITAGILE_ERR_INVALID_S1_DRAIN_OUTPUT    (-7)
++#define BITAGILE_ERR_PK_COMMITMENT_MISMATCH     (-8)
++#define BITAGILE_ERR_SIG_VERIFICATION_FAILED    (-9)
++#define BITAGILE_ERR_VCU_BUDGET_EXCEEDED        (-10)
++#define BITAGILE_ERR_MALFORMED_SCRIPT_OR_WITNESS (-11)
++
++/* Leaf version profiles (port-plan.md Step B3). */
++#define BITAGILE_LEAF_PROFILE_DEFAULT        0U /* (0xc0 classical, 0xc2 lattice, 0xc4 hash) */
++#define BITAGILE_LEAF_PROFILE_BIP441_COMPAT  1U /* (0xc0 classical, 0xc8 lattice, 0xca hash) */
++
++/* Canonical leaf versions & algorithm tags. */
++#define BITAGILE_LEAF_CLASSICAL              0xc0U
++#define BITAGILE_LEAF_LATTICE_DEFAULT        0xc2U
++#define BITAGILE_LEAF_HASH_DEFAULT           0xc4U
++#define BITAGILE_LEAF_RESERVED_STARK         0xc6U
++#define BITAGILE_LEAF_LATTICE_BIP441_COMPAT  0xc8U
++#define BITAGILE_LEAF_HASH_BIP441_COMPAT     0xcaU
++
++#define BITAGILE_ALG_TAG_SCHNORR             0x00U
++#define BITAGILE_ALG_TAG_MLDSA44             0x03U
++#define BITAGILE_ALG_TAG_SLHDSA_SHA2_128S    0x12U
++
++/* Suite lifecycle states (Spec 02 §2.1). */
++#define BITAGILE_STATE_ACTIVE_S0             0U
++#define BITAGILE_STATE_ISOLATED_S1           1U
++#define BITAGILE_STATE_DISABLED_S2           2U
++
++/** Read-only byte slice passed across the C-FFI boundary. */
++typedef struct BitAgileByteSlice {
++    const uint8_t* ptr;
++    size_t len;
++} BitAgileByteSlice;
++
++/** Deployment-driven suite lifecycle & leaf-profile configuration. */
++typedef struct BitAgilePolicyConfig {
++    uint8_t leaf_profile;      /* BITAGILE_LEAF_PROFILE_DEFAULT or BITAGILE_LEAF_PROFILE_BIP441_COMPAT */
++    uint8_t state_classical;   /* S0 / S1 / S2 for 0xc0 secp256k1 */
++    uint8_t state_lattice;     /* S0 / S1 / S2 for 0xc2 (or 0xc8) ML-DSA-44 */
++    uint8_t state_hash;        /* S0 / S1 / S2 for 0xc4 (or 0xca) SLH-DSA-SHA2-128s */
++    uint32_t s1_vcu_surcharge; /* Additional VCU charged per S1 input spend (0 = none) */
++    uint32_t max_vcu_budget;   /* VCU ceiling (0 defaults to BITAGILE_MAX_BLOCK_VCU = 80,000) */
++} BitAgilePolicyConfig;
++
++/** Single Witness v2 P2MR input descriptor for transaction-level validation. */
++typedef struct BitAgileTxInputFfi {
++    const uint8_t* expected_merkle_root_32;
++    const uint8_t* sighash_32;
++    const BitAgileByteSlice* witness_items;
++    size_t witness_len;
++} BitAgileTxInputFfi;
++
++/** Returns BITAGILE_ABI_VERSION (1), or 0 if an internal panic was caught. */
++uint32_t bitagile_abi_version(void);
++
++/** Computes BIP-360 TapLeaf hash: TaggedHash("TapLeaf", (leaf_version & 0xfe) || compact_size(len) || script). */
++int32_t bitagile_compute_tapleaf_hash(
++    uint8_t leaf_version,
++    const uint8_t* script_ptr,
++    size_t script_len,
++    uint8_t* out_hash_32
++);
++
++/** Computes lexicographically sorted BIP-360 TapBranch hash: TaggedHash("TapBranch", min(a,b) || max(a,b)). */
++int32_t bitagile_compute_tapbranch_hash(
++    const uint8_t* left_32,
++    const uint8_t* right_32,
++    uint8_t* out_hash_32
++);
++
++/**
++ * Validates a BIP-360 Witness v2 P2MR control block and verifies constant-time Merkle inclusion
++ * against the 32-byte Witness v2 program.
++ *
++ * When allow_depth_zero != 0 (plain BIP-360 v0.13.0 consensus), permits 0 <= m <= 128.
++ * When allow_depth_zero == 0 (BitAgile policy / PQC leaves), requires 1 <= m <= 128.
++ */
++int32_t bitagile_verify_p2mr_root(
++    const uint8_t* control_ptr,
++    size_t control_len,
++    const uint8_t* script_ptr,
++    size_t script_len,
++    const uint8_t* program_32_ptr,
++    uint8_t allow_depth_zero,
++    uint8_t* out_leaf_version
++);
++
++/**
++ * Verifies a BIP-340/342 64-byte (or 65-byte with defined sighash byte) Schnorr signature
++ * via agile_primitives::SchnorrSecp256k1Suite, enforcing classical S0/S1/S2 lifecycle state.
++ */
++int32_t bitagile_verify_schnorr_tapscript(
++    const uint8_t* xonly_pk_32,
++    const uint8_t* sighash_32,
++    const uint8_t* sig_ptr,
++    size_t sig_len,
++    const BitAgilePolicyConfig* policy,
++    uint32_t* out_vcu,
++    uint8_t* out_is_s1
++);
++
++/**
++ * Evaluates OP_CHECKAGILESIG (0xba) inside a BitAgile P2MR leaf (0xc2/0xc4 or 0xc8/0xca),
++ * checking S0/S1/S2 state, constant-time pk_commitment, and FIPS 204 ML-DSA-44 / FIPS 205
++ * SLH-DSA-SHA2-128s verification via agile-primitives.
++ */
++int32_t bitagile_verify_op_checkagilesig(
++    uint8_t leaf_version,
++    uint8_t alg_tag,
++    const uint8_t* pk_commit_ptr,
++    size_t pk_commit_len,
++    const uint8_t* raw_pk_ptr,
++    size_t raw_pk_len,
++    const uint8_t* sighash_32,
++    const uint8_t* sig_ptr,
++    size_t sig_len,
++    const BitAgilePolicyConfig* policy,
++    uint32_t* out_vcu,
++    uint8_t* out_is_s1
++);
++
++/**
++ * Single-input Witness v2 P2MR verifier (3-element 0xc0 or 4-element 0xc2/0xc4 / 0xc8/0xca witness)
++ * delegating directly to agile-p2mr-wallet and agile-primitives.
++ */
++int32_t bitagile_verify_p2mr_witness(
++    const uint8_t* merkle_root_32,
++    const uint8_t* sighash_32,
++    const BitAgileByteSlice* witness_items,
++    size_t witness_len,
++    const BitAgilePolicyConfig* policy,
++    uint32_t* out_vcu,
++    uint8_t* out_is_s1
++);
++
++/**
++ * Enforces the transaction-level S1 Drain-Only Output Rule:
++ * requires >= 1 Witness v2 P2MR output (0x52 0x20 <32B>) and permits only Witness v2 P2MR
++ * or OP_RETURN (0x6a ...) outputs across all transaction outputs.
++ */
++int32_t bitagile_check_s1_drain_outputs(
++    const BitAgileByteSlice* outputs_ptr,
++    size_t outputs_len
++);
++
++/**
++ * Full multi-input transaction & VCU budget verifier wrapping agile_p2mr_wallet::verify_agile_transaction
++ * with S0/S1/S2 lifecycle enforcement, S1 Drain-Only Output Rule, and <= 80,000 VCU ceiling.
++ */
++int32_t bitagile_verify_transaction(
++    const BitAgileTxInputFfi* inputs_ptr,
++    size_t inputs_len,
++    const BitAgileByteSlice* outputs_ptr,
++    size_t outputs_len,
++    const BitAgilePolicyConfig* policy,
++    uint32_t* out_total_vcu,
++    uint8_t* out_s1_drain_enforced
++);
++
++/**
++ * FFI safety self-test: when trigger_panic != 0, triggers an intentional Rust panic inside
++ * catch_unwind and returns BITAGILE_ERR_PANIC (-1) without unwinding across extern "C".
++ */
++int32_t bitagile_ffi_self_test_catch_unwind(uint8_t trigger_panic);
++
++#ifdef __cplusplus
++} /* extern "C" */
++#endif
++
++#endif /* BITAGILE_FFI_H */
+diff --git a/src/script/interpreter.cpp b/src/script/interpreter.cpp
+index bfdc57f..8d51d4a 100644
+--- a/src/script/interpreter.cpp
++++ b/src/script/interpreter.cpp
+@@ -4,6 +4,8 @@
+ // file COPYING or http://www.opensource.org/licenses/mit-license.php.
+ 
+ #include <script/interpreter.h>
++#include <script/bitagile/bitagile_ffi.h>
++#include <script/bitagile/bitagile_consensus.h>
+ 
+ #include <binana.h>
+ #include <crypto/ripemd160.h>
+@@ -2383,13 +2385,66 @@ static bool VerifyWitnessProgram(const CScriptWitness& witness, int witversion,
+             return set_error(serror, SCRIPT_ERR_WITNESS_PROGRAM_MISMATCH);
+         }
+         execdata.m_tapleaf_hash_init = true;
+-        if ((control[0] & TAPROOT_LEAF_MASK) == TAPROOT_LEAF_TAPSCRIPT) {
++        const uint8_t leaf_ver = control[0] & TAPROOT_LEAF_MASK;
++        const BitAgilePolicyConfig active_agile_policy = checker.GetBitAgilePolicy();
++        if (leaf_ver == BITAGILE_LEAF_RESERVED_STARK && (flags & SCRIPT_VERIFY_BITAGILE)) {
++            return set_error(serror, SCRIPT_ERR_DISCOURAGE_UPGRADABLE_TAPROOT_VERSION);
++        }
++        if (leaf_ver == TAPROOT_LEAF_TAPSCRIPT) {
++            if ((flags & SCRIPT_VERIFY_BITAGILE) &&
++                active_agile_policy.state_classical == BITAGILE_STATE_DISABLED_S2) {
++                return set_error(serror, SCRIPT_ERR_CHECKSIGVERIFY);
++            }
+             // BIP-360 v0.13.0 executes leaf scripts at all valid depths 0 <= m <= 128.
+             exec_script = CScript(script.begin(), script.end());
+             execdata.m_validation_weight_left = ::GetSerializeSize(witness.stack) + VALIDATION_WEIGHT_OFFSET;
+             execdata.m_validation_weight_left_init = true;
+             return ExecuteWitnessScript(stack, exec_script, flags, SigVersion::TAPSCRIPT, checker, execdata, serror);
+         }
++        if (flags & SCRIPT_VERIFY_BITAGILE) {
++            if (bitagile::IsActiveAgilePqcLeafVersion(leaf_ver, active_agile_policy)) {
++                // BitAgile post-quantum leaves require depth m >= 1 (control.size() >= 33) and
++                // fixed 36-byte script 0x01 <alg_tag> 0x20 <32B pk_commitment> OP_CHECKAGILESIG (0xba).
++                if (control.size() < 33) {
++                    return set_error(serror, SCRIPT_ERR_TAPROOT_WRONG_CONTROL_SIZE);
++                }
++                if (stack.size() != 2 || script.size() != 36 ||
++                    script[0] != 0x01 || script[2] != 0x20 || script[35] != 0xba) {
++                    return set_error(serror, SCRIPT_ERR_WITNESS_PROGRAM_MISMATCH);
++                }
++                const valtype& sig = stack[0];
++                const valtype& raw_pk = stack[1];
++                if (sig.size() > BITAGILE_MAX_WITNESS_ELEMENT_BYTES ||
++                    raw_pk.size() > BITAGILE_MAX_WITNESS_ELEMENT_BYTES) {
++                    return set_error(serror, SCRIPT_ERR_PUSH_SIZE);
++                }
++                uint256 sighash;
++                if (!checker.ComputeTapscriptSigHash(execdata, SIGHASH_DEFAULT, sighash)) {
++                    return set_error(serror, SCRIPT_ERR_SIG_HTYPE);
++                }
++                uint32_t consumed_vcu = 0;
++                uint8_t is_s1 = 0;
++                const uint8_t dummy = 0;
++                const int32_t rc = bitagile_verify_op_checkagilesig(
++                    leaf_ver,
++                    script[1],
++                    script.data() + 3,
++                    32,
++                    raw_pk.empty() ? &dummy : raw_pk.data(),
++                    raw_pk.size(),
++                    sighash.begin(),
++                    sig.empty() ? &dummy : sig.data(),
++                    sig.size(),
++                    &active_agile_policy,
++                    &consumed_vcu,
++                    &is_s1
++                );
++                if (rc != BITAGILE_OK) {
++                    return set_error(serror, SCRIPT_ERR_CHECKSIGVERIFY);
++                }
++                return set_success(serror);
++            }
++        }
+         if (flags & SCRIPT_VERIFY_DISCOURAGE_UPGRADABLE_TAPROOT_VERSION) {
+             return set_error(serror, SCRIPT_ERR_DISCOURAGE_UPGRADABLE_TAPROOT_VERSION);
+         }
+diff --git a/src/script/interpreter.h b/src/script/interpreter.h
+index 7b06316..aff0868 100644
+--- a/src/script/interpreter.h
++++ b/src/script/interpreter.h
+@@ -11,7 +11,8 @@
+ #include <hash.h>
+ #include <primitives/transaction.h>
+ #include <pubkey.h>
+-#include <script/script_error.h> // IWYU pragma: export
++#include <script/script_error.h>
++#include <script/bitagile/bitagile_ffi.h> // IWYU pragma: export
+ #include <script/verify_flags.h> // IWYU pragma: export
+ #include <span.h>
+ #include <uint256.h>
+@@ -335,6 +336,26 @@ public:
+         return false;
+     }
+ 
++    virtual BitAgilePolicyConfig GetBitAgilePolicy() const
++    {
++        return BitAgilePolicyConfig{
++            BITAGILE_LEAF_PROFILE_DEFAULT,
++            BITAGILE_STATE_ACTIVE_S0,
++            BITAGILE_STATE_ACTIVE_S0,
++            BITAGILE_STATE_ACTIVE_S0,
++            0,
++            BITAGILE_MAX_BLOCK_VCU
++        };
++    }
++
++    virtual bool ComputeTapscriptSigHash(ScriptExecutionData& execdata, uint8_t hash_type, uint256& sighash_out) const
++    {
++        (void)execdata;
++        (void)hash_type;
++        (void)sighash_out;
++        return false;
++    }
++
+     virtual uint256 GetTemplateHash(ScriptExecutionData& execdata) const
+     {
+         return {};
+diff --git a/src/validation.cpp b/src/validation.cpp
+index d631eb0..1917235 100644
+--- a/src/validation.cpp
++++ b/src/validation.cpp
+@@ -6,6 +6,8 @@
+ #include <bitcoin-build-config.h> // IWYU pragma: keep
+ 
+ #include <validation.h>
++#include <script/bitagile/bitagile_ffi.h>
++#include <script/bitagile/bitagile_consensus.h>
+ 
+ #include <arith_uint256.h>
+ #include <binana.h>
+@@ -2621,6 +2623,15 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state,
+     CAmount nFees = 0;
+     int nInputs = 0;
+     int64_t nSigOpsCost = 0;
++    uint64_t nBlockBitAgileVcu = 0;
++    BitAgilePolicyConfig blockAgilePolicy{
++        BITAGILE_LEAF_PROFILE_DEFAULT,
++        BITAGILE_STATE_ACTIVE_S0,
++        BITAGILE_STATE_ACTIVE_S0,
++        BITAGILE_STATE_ACTIVE_S0,
++        0,
++        BITAGILE_MAX_BLOCK_VCU
++    };
+     blockundo.vtxundo.reserve(block.vtx.size() - 1);
+     for (unsigned int i = 0; i < block.vtx.size(); i++)
+     {
+@@ -2672,6 +2683,63 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state,
+             break;
+         }
+ 
++        if (!tx.IsCoinBase() && (flags & SCRIPT_VERIFY_BITAGILE)) {
++            bool tx_spends_s1 = false;
++            bool tx_spends_s2 = false;
++            for (size_t j = 0; j < tx.vin.size(); ++j) {
++                const CTxOut& prev_out = view.AccessCoin(tx.vin[j].prevout).out;
++                const auto& wit = tx.vin[j].scriptWitness.stack;
++                if (prev_out.scriptPubKey.size() == 34 && prev_out.scriptPubKey[0] == OP_2 &&
++                    prev_out.scriptPubKey[1] == 0x20 && wit.size() >= 3 && !wit.back().empty()) {
++                    const uint8_t lv = wit.back()[0] & TAPROOT_LEAF_MASK;
++                    uint8_t suite_state = BITAGILE_STATE_DISABLED_S2;
++                    if (lv == BITAGILE_LEAF_CLASSICAL) {
++                        nBlockBitAgileVcu += 10;
++                        suite_state = blockAgilePolicy.state_classical;
++                    } else if (lv == BITAGILE_LEAF_LATTICE_DEFAULT || lv == BITAGILE_LEAF_LATTICE_BIP441_COMPAT) {
++                        nBlockBitAgileVcu += 15;
++                        suite_state = blockAgilePolicy.state_lattice;
++                    } else if (lv == BITAGILE_LEAF_HASH_DEFAULT || lv == BITAGILE_LEAF_HASH_BIP441_COMPAT) {
++                        nBlockBitAgileVcu += 60;
++                        suite_state = blockAgilePolicy.state_hash;
++                    }
++                    if (suite_state == BITAGILE_STATE_ISOLATED_S1) {
++                        tx_spends_s1 = true;
++                        nBlockBitAgileVcu += blockAgilePolicy.s1_vcu_surcharge;
++                    } else if (suite_state == BITAGILE_STATE_DISABLED_S2) {
++                        tx_spends_s2 = true;
++                    }
++                }
++            }
++            if (tx_spends_s2) {
++                state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "SuiteDisabled",
++                              "cryptographic suite disabled by S2 circuit breaker");
++                break;
++            }
++            if (nBlockBitAgileVcu > BITAGILE_MAX_BLOCK_VCU) {
++                state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-blk-vcu",
++                              "BitAgile block VCU budget exceeded 80000");
++                break;
++            }
++            if (tx_spends_s1) {
++                static const uint8_t kEmpty = 0;
++                std::vector<BitAgileByteSlice> out_slices;
++                out_slices.reserve(tx.vout.size());
++                for (const auto& txout : tx.vout) {
++                    out_slices.push_back(BitAgileByteSlice{
++                        txout.scriptPubKey.empty() ? &kEmpty : txout.scriptPubKey.data(),
++                        txout.scriptPubKey.size()
++                    });
++                }
++                const BitAgileByteSlice dummy{&kEmpty, 0};
++                if (bitagile_check_s1_drain_outputs(out_slices.empty() ? &dummy : out_slices.data(), out_slices.size()) != BITAGILE_OK) {
++                    state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "InvalidS1DrainOutput",
++                                  "S1 isolated spend requires Witness v2 P2MR drain outputs");
++                    break;
++                }
++            }
++        }
++
+         if (!tx.IsCoinBase())
+         {
+             std::vector<CScriptCheck> vChecks;
+-- 
+2.50.1 (Apple Git-155)
+
