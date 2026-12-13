@@ -415,11 +415,11 @@ impl FailoverSelector {
                 let state = policy.state_of(LEAF_VERSION_HASH);
 
                 tracing::warn!(
-                    suite_id = "0xc4",
+                    suite_id = "0xca",
                     leaf_depth = slh_entry.control_block.depth(),
                     vbytes = estimated_vbytes,
                     vcu = vcu_cost,
-                    "CounterRollbackDetected -> StatelessFallback: switching to 0xc4 SLH-DSA-SHA2-128s leaf"
+                    "CounterRollbackDetected -> StatelessFallback: switching to 0xca SLH-DSA-SHA2-128s leaf"
                 );
 
                 let witness_stack = sign_compiled_leaf(bundle, &slh_entry, sighash)?;

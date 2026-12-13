@@ -19,7 +19,7 @@ This directory contains the Sprint 3′ and Sprint 4′A deployment artifacts ta
    - Container & manifest tooling: `docker/Dockerfile.signet` and `scripts/build_signet_node.sh`
    - Runtime configuration flags:
      - `-bitagilelifecycle=<suite>:<s1_height>:<s2_height>` (`<suite>` in `{classical, lattice, hash}`, `-1` = unscheduled)
-     - `-bitagileleafprofile=default|bip441compat` (`(0xc2, 0xc4)` standalone vs `(0xc8, 0xca)` collision-free co-deployment with BIP-440/441)
+     - `-bitagileleafprofile=default|legacy_v030|bip441compat` (`(0xc8, 0xca)` canonical Spec 01 v0.3.1 default / `bip441compat` alias vs `legacy_v030` `(0xc2, 0xc4)` transition profile)
      - `-bitagiles1surcharge=<vcu>` (`0..=1000` per-input `S1` VCU surcharge)
      - `-bitagilecanary=<suite>:<64_hex_pk_commit>:<grace_blocks>` (on-chain canary fast-track to `S2` after `grace_blocks`, with reorg rollback on `DisconnectBlock`)
    - Read-only telemetry RPC: `getbitagileinfo`

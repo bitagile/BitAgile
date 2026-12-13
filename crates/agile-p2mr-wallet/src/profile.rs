@@ -6,10 +6,10 @@
 //!
 //! Witness v2 `P2MR` (`bc1z...`) outputs **MUST NOT** be created or funded on Bitcoin
 //! mainnet before BIP-360 consensus activation (and, for [`P2mrProfile::BitAgile`] leaves
-//! `0xc2`/`0xc4`, before the BitAgile activation soft fork). Unupgraded nodes treat
+//! `0xc8`/`0xca`, before the BitAgile activation soft fork). Unupgraded nodes treat
 //! Witness v2 outputs as anyone-can-spend, and BIP-360-only nodes treat unassigned leaf
-//! versions (`0xc2`, `0xc4`) as unconditionally succeeding (Spec 01 §1). Use `regtest`
-//! or `signet` only until activation.
+//! versions (`0xc8`, `0xca`) as unconditionally succeeding (Spec 01 Draft v0.3.1 §1). Use
+//! `regtest` or `signet` only until activation.
 
 /// Policy profile governing [`crate::p2mr_tree::P2mrTreeBuilder`] validation rules.
 ///
@@ -22,9 +22,10 @@
 /// BIP-360 activates on mainnet (Spec 01 §1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum P2mrProfile {
-    /// Default BitAgile multi-assumption profile (Spec 01 §1–§3):
-    /// - Allows `0xc0` (BIP-342 tapscript), `0xc2` (lattice), and `0xc4` (hash-only) leaves
-    ///   (`0xc6` and odd leaf versions are rejected).
+    /// Default BitAgile multi-assumption profile (Spec 01 Draft v0.3.1 §1–§3 / ADR 0002):
+    /// - Allows `0xc0` (BIP-342 tapscript), `0xc8` (lattice), and `0xca` (hash-only) leaves
+    ///   (`0xc2`/`0xc4` are left clear for upstream Bitcoin Script revisions such as BIP-441;
+    ///   `0xc6` and odd leaf versions are rejected).
     /// - Requires `>= 2` leaves (`m >= 1`) spanning `>= 2` distinct cryptographic
     ///   [`agile_primitives::HardnessAssumption`] categories (Invariant I2).
     #[default]

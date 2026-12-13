@@ -1,7 +1,7 @@
 use agile_primitives::{
     compute_pk_commitment, derive_keygen_seed, sha256_backend_info, tagged_hash, AgileCryptoSuite,
     HardnessAssumption, MlDsa44Suite, PrimitiveError, SchnorrSecp256k1Suite, SignContext,
-    SlhDsaSha2_128sSuite, TAG_BITAGILE_PK,
+    SlhDsaSha2_128sSuite, SUITE_FAMILY_ID_HASH, SUITE_FAMILY_ID_LATTICE, TAG_BITAGILE_PK,
 };
 use sha2::{Digest, Sha256};
 
@@ -110,7 +110,7 @@ fn schnorr_secp256k1_conformance() {
 fn mldsa44_conformance() {
     run_suite_conformance_tests(
         &MlDsa44Suite,
-        0xc2,
+        0xc8,
         0x03,
         HardnessAssumption::StructuredLattice,
         15,
@@ -123,7 +123,7 @@ fn mldsa44_conformance() {
 fn slh_dsa_sha2_128s_conformance() {
     run_suite_conformance_tests(
         &SlhDsaSha2_128sSuite,
-        0xc4,
+        0xca,
         0x12,
         HardnessAssumption::SymmetricHashOnly,
         60,
@@ -135,12 +135,57 @@ fn slh_dsa_sha2_128s_conformance() {
 #[test]
 fn domain_separated_seed_derivation_varies_by_suite_and_tag() {
     let entropy = [0xAB; 32];
-    let s1 = derive_keygen_seed::<32>(0xc2, 0x03, &entropy);
-    let s2 = derive_keygen_seed::<32>(0xc2, 0x04, &entropy);
-    let s3 = derive_keygen_seed::<32>(0xc4, 0x12, &entropy);
+    let s1 = derive_keygen_seed::<32>(SUITE_FAMILY_ID_LATTICE, 0x03, &entropy);
+    let s2 = derive_keygen_seed::<32>(SUITE_FAMILY_ID_LATTICE, 0x04, &entropy);
+    let s3 = derive_keygen_seed::<32>(SUITE_FAMILY_ID_HASH, 0x12, &entropy);
     assert_ne!(&*s1, &*s2);
     assert_ne!(&*s1, &*s3);
     assert_ne!(&*s2, &*s3);
+}
+
+#[test]
+fn k1_keygen_decoupled_from_wire_leaf_version() {
+    assert_eq!(MlDsa44Suite::SUITE_FAMILY_ID, 0x01);
+    assert_eq!(SlhDsaSha2_128sSuite::SUITE_FAMILY_ID, 0x02);
+    assert_ne!(MlDsa44Suite::SUITE_FAMILY_ID, MlDsa44Suite::SUITE_ID);
+    assert_ne!(
+        SlhDsaSha2_128sSuite::SUITE_FAMILY_ID,
+        SlhDsaSha2_128sSuite::SUITE_ID
+    );
+
+    let entropy = [0x5e; 32];
+    let expected_ml_xi =
+        derive_keygen_seed::<32>(SUITE_FAMILY_ID_LATTICE, MlDsa44Suite::ALG_TAG, &entropy);
+    let expected_ml_kp = MlDsa44Suite::keygen_from_xi(&expected_ml_xi);
+    let derived_ml_kp = MlDsa44Suite
+        .derive_keypair_from_entropy(&entropy)
+        .expect("derive ml-dsa");
+    assert_eq!(derived_ml_kp.public_key, expected_ml_kp.public_key);
+    assert_eq!(
+        derived_ml_kp.secret_key.as_bytes(),
+        expected_ml_kp.secret_key.as_bytes()
+    );
+
+    let slh_stream = derive_keygen_seed::<48>(
+        SUITE_FAMILY_ID_HASH,
+        SlhDsaSha2_128sSuite::ALG_TAG,
+        &entropy,
+    );
+    let mut sk_seed = [0u8; 16];
+    let mut sk_prf = [0u8; 16];
+    let mut pk_seed = [0u8; 16];
+    sk_seed.copy_from_slice(&slh_stream[0..16]);
+    sk_prf.copy_from_slice(&slh_stream[16..32]);
+    pk_seed.copy_from_slice(&slh_stream[32..48]);
+    let expected_slh_kp = SlhDsaSha2_128sSuite::keygen_from_seeds(&sk_seed, &sk_prf, &pk_seed);
+    let derived_slh_kp = SlhDsaSha2_128sSuite
+        .derive_keypair_from_entropy(&entropy)
+        .expect("derive slh-dsa");
+    assert_eq!(derived_slh_kp.public_key, expected_slh_kp.public_key);
+    assert_eq!(
+        derived_slh_kp.secret_key.as_bytes(),
+        expected_slh_kp.secret_key.as_bytes()
+    );
 }
 
 #[test]

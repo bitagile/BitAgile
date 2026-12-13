@@ -16,8 +16,8 @@
   "worktree_path": null,
   "current_phase": 4,
   "next_action": [],
-  "commit": null,
-  "pr_url": null,
+  "commit": "aeda7a759569ed14cf5bbf77354f0db12947db1b",
+  "pr_url": "https://github.com/bitagile/BitAgile/pull/44",
   "subtasks": [],
   "children": [],
   "parent": null,
@@ -28,6 +28,6 @@
     ".github/workflows/bitagile-ci-and-vcu-bench.yml",
     "docs/benchmarks/aarch64-sha2-hw-accel.md"
   ],
-  "notes": "Measured 116.38 us median / 117.46 us p95 (24 VCU, 56.03 ms per 4M WU block) for 0xc4 SLH-DSA-SHA2-128s on Apple M4 Pro.",
+  "notes": "Measured 116.38 us median / 117.46 us p95 (24 VCU, 4.46x p95 speedup, 56.03 ms per 4M WU block) on Apple M4 Pro and 155.25 us median / 349.83 us p95 (70 VCU, 5.42x median speedup, 166.87 ms per 4M WU block) on Apple M1 (Virtual) in GitHub Actions Run 49069978907 (5/5 jobs PASS); consolidated into PR #43.",
   "meta": {}
 }

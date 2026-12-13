@@ -37,15 +37,18 @@ extern "C" {
 #define BITAGILE_ERR_VCU_BUDGET_EXCEEDED        (-10)
 #define BITAGILE_ERR_MALFORMED_SCRIPT_OR_WITNESS (-11)
 
-/* Leaf version profiles (port-plan.md Step B3). */
-#define BITAGILE_LEAF_PROFILE_DEFAULT        0U /* (0xc0 classical, 0xc2 lattice, 0xc4 hash) */
-#define BITAGILE_LEAF_PROFILE_BIP441_COMPAT  1U /* (0xc0 classical, 0xc8 lattice, 0xca hash) */
+/* Leaf version profiles (Spec 01 Draft v0.3.1 / ADR 0002). */
+#define BITAGILE_LEAF_PROFILE_DEFAULT        0U /* Canonical v0.3.1: (0xc0 classical, 0xc8 lattice, 0xca hash) */
+#define BITAGILE_LEAF_PROFILE_LEGACY_V030    1U /* Legacy v0.3.0 transition: (0xc0 classical, 0xc2 lattice, 0xc4 hash) */
+#define BITAGILE_LEAF_PROFILE_BIP441_COMPAT  BITAGILE_LEAF_PROFILE_DEFAULT /* Compatibility alias for (0xc0, 0xc8, 0xca) */
 
-/* Canonical leaf versions & algorithm tags. */
+/* Canonical leaf versions & algorithm tags (Spec 01 Draft v0.3.1 / ADR 0002). */
 #define BITAGILE_LEAF_CLASSICAL              0xc0U
-#define BITAGILE_LEAF_LATTICE_DEFAULT        0xc2U
-#define BITAGILE_LEAF_HASH_DEFAULT           0xc4U
+#define BITAGILE_LEAF_LATTICE_DEFAULT        0xc8U
+#define BITAGILE_LEAF_HASH_DEFAULT           0xcaU
 #define BITAGILE_LEAF_RESERVED_STARK         0xc6U
+#define BITAGILE_LEAF_LATTICE_LEGACY_V030    0xc2U
+#define BITAGILE_LEAF_HASH_LEGACY_V030       0xc4U
 #define BITAGILE_LEAF_LATTICE_BIP441_COMPAT  0xc8U
 #define BITAGILE_LEAF_HASH_BIP441_COMPAT     0xcaU
 
@@ -66,10 +69,10 @@ typedef struct BitAgileByteSlice {
 
 /** Deployment-driven suite lifecycle & leaf-profile configuration. */
 typedef struct BitAgilePolicyConfig {
-    uint8_t leaf_profile;      /* BITAGILE_LEAF_PROFILE_DEFAULT or BITAGILE_LEAF_PROFILE_BIP441_COMPAT */
+    uint8_t leaf_profile;      /* BITAGILE_LEAF_PROFILE_DEFAULT (0xc8, 0xca) or BITAGILE_LEAF_PROFILE_LEGACY_V030 (0xc2, 0xc4) */
     uint8_t state_classical;   /* S0 / S1 / S2 for 0xc0 secp256k1 */
-    uint8_t state_lattice;     /* S0 / S1 / S2 for 0xc2 (or 0xc8) ML-DSA-44 */
-    uint8_t state_hash;        /* S0 / S1 / S2 for 0xc4 (or 0xca) SLH-DSA-SHA2-128s */
+    uint8_t state_lattice;     /* S0 / S1 / S2 for 0xc8 (or legacy 0xc2) ML-DSA-44 */
+    uint8_t state_hash;        /* S0 / S1 / S2 for 0xca (or legacy 0xc4) SLH-DSA-SHA2-128s */
     uint32_t s1_vcu_surcharge; /* Additional VCU charged per S1 input spend (0 = none) */
     uint32_t max_vcu_budget;   /* VCU ceiling (0 defaults to BITAGILE_MAX_BLOCK_VCU = 80,000) */
 } BitAgilePolicyConfig;
@@ -132,7 +135,7 @@ int32_t bitagile_verify_schnorr_tapscript(
 );
 
 /**
- * Evaluates OP_CHECKAGILESIG (0xba) inside a BitAgile P2MR leaf (0xc2/0xc4 or 0xc8/0xca),
+ * Evaluates OP_CHECKAGILESIG (0xba) inside a BitAgile P2MR leaf (0xc8/0xca default or 0xc2/0xc4 legacy_v030),
  * checking S0/S1/S2 state, constant-time pk_commitment, and FIPS 204 ML-DSA-44 / FIPS 205
  * SLH-DSA-SHA2-128s verification via agile-primitives.
  */
@@ -152,7 +155,7 @@ int32_t bitagile_verify_op_checkagilesig(
 );
 
 /**
- * Single-input Witness v2 P2MR verifier (3-element 0xc0 or 4-element 0xc2/0xc4 / 0xc8/0xca witness)
+ * Single-input Witness v2 P2MR verifier (3-element 0xc0 or 4-element 0xc8/0xca / legacy 0xc2/0xc4 witness)
  * delegating directly to agile-p2mr-wallet and agile-primitives.
  */
 int32_t bitagile_verify_p2mr_witness(

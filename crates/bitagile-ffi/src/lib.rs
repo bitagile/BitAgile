@@ -72,14 +72,20 @@ pub const BITAGILE_ERR_VCU_BUDGET_EXCEEDED: i32 = -10;
 /// Malformed leaf script template or wrong witness element count (`-11`).
 pub const BITAGILE_ERR_MALFORMED_SCRIPT_OR_WITNESS: i32 = -11;
 
-/// Standalone Spec 01 v0.3.0 leaf profile: `(0xc0 classical, 0xc2 lattice, 0xc4 hash)`.
+/// Canonical Spec 01 Draft v0.3.1 leaf profile (ADR 0002): `(0xc0 classical, 0xc8 lattice, 0xca hash)`.
 pub const BITAGILE_LEAF_PROFILE_DEFAULT: u8 = 0;
-/// Collision-free co-deployment profile alongside BIP-440/441 (`0xc2` Tapleaf): `(0xc0, 0xc8, 0xca)`.
-pub const BITAGILE_LEAF_PROFILE_BIP441_COMPAT: u8 = 1;
+/// Legacy pre-ADR-0002 transition profile: `(0xc0 classical, 0xc2 lattice, 0xc4 hash)`.
+pub const BITAGILE_LEAF_PROFILE_LEGACY_V030: u8 = 1;
+/// Compatibility alias for [`BITAGILE_LEAF_PROFILE_DEFAULT`] (`(0xc0, 0xc8, 0xca)`).
+pub const BITAGILE_LEAF_PROFILE_BIP441_COMPAT: u8 = BITAGILE_LEAF_PROFILE_DEFAULT;
 
-/// Lattice leaf version under [`BITAGILE_LEAF_PROFILE_BIP441_COMPAT`] (`0xc8`).
+/// Legacy v0.3.0 lattice leaf version (`0xc2`).
+pub const BITAGILE_LEAF_LATTICE_LEGACY_V030: u8 = 0xc2;
+/// Legacy v0.3.0 symmetric-hash leaf version (`0xc4`).
+pub const BITAGILE_LEAF_HASH_LEGACY_V030: u8 = 0xc4;
+/// Compatibility alias for canonical lattice leaf version (`0xc8`).
 pub const BITAGILE_LEAF_LATTICE_BIP441_COMPAT: u8 = 0xc8;
-/// Symmetric-hash leaf version under [`BITAGILE_LEAF_PROFILE_BIP441_COMPAT`] (`0xca`).
+/// Compatibility alias for canonical symmetric-hash leaf version (`0xca`).
 pub const BITAGILE_LEAF_HASH_BIP441_COMPAT: u8 = 0xca;
 
 /// `SuiteLifecycleState::ActiveS0` wire encoding (`0`).
@@ -148,9 +154,9 @@ impl ResolvedPolicy {
     fn from_raw(cfg: &BitAgilePolicyConfig) -> Result<Self, i32> {
         let (lattice_leaf_version, hash_leaf_version) = match cfg.leaf_profile {
             BITAGILE_LEAF_PROFILE_DEFAULT => (LEAF_VERSION_LATTICE, LEAF_VERSION_HASH),
-            BITAGILE_LEAF_PROFILE_BIP441_COMPAT => (
-                BITAGILE_LEAF_LATTICE_BIP441_COMPAT,
-                BITAGILE_LEAF_HASH_BIP441_COMPAT,
+            BITAGILE_LEAF_PROFILE_LEGACY_V030 => (
+                BITAGILE_LEAF_LATTICE_LEGACY_V030,
+                BITAGILE_LEAF_HASH_LEGACY_V030,
             ),
             _ => return Err(BITAGILE_ERR_NULL_OR_BOUNDS),
         };
@@ -248,8 +254,6 @@ fn read_byte_slice<'a>(ptr: *const u8, len: usize, max_len: usize) -> Result<&'a
     if len == 0 {
         return Ok(&[]);
     }
-    // SAFETY: `ptr` is non-null, `u8` has alignment 1, and `0 < len <= max_len <= 65,536`.
-    // The C caller guarantees `ptr` points to `len` initialized readable bytes for the call duration.
     let slice = unsafe { std::slice::from_raw_parts(ptr, len) };
     Ok(slice)
 }
@@ -265,7 +269,6 @@ fn read_struct_ref<'a, T>(ptr: *const T) -> Result<&'a T, i32> {
     if ptr.is_null() || !ptr.is_aligned() {
         return Err(BITAGILE_ERR_NULL_OR_BOUNDS);
     }
-    // SAFETY: `ptr` is non-null and aligned for `T`; caller guarantees valid initialized `T`.
     Ok(unsafe { &*ptr })
 }
 
@@ -276,7 +279,6 @@ fn read_struct_slice<'a, T>(ptr: *const T, len: usize, max_items: usize) -> Resu
     if len == 0 {
         return Ok(&[]);
     }
-    // SAFETY: `ptr` is non-null, properly aligned for `T`, and `0 < len <= max_items`.
     Ok(unsafe { std::slice::from_raw_parts(ptr, len) })
 }
 
@@ -284,7 +286,6 @@ fn write_out_u8(ptr: *mut u8, val: u8) -> Result<(), i32> {
     if ptr.is_null() {
         return Err(BITAGILE_ERR_NULL_OR_BOUNDS);
     }
-    // SAFETY: `ptr` is non-null and `u8` has alignment 1.
     unsafe {
         *ptr = val;
     }
@@ -295,7 +296,6 @@ fn write_out_u32(ptr: *mut u32, val: u32) -> Result<(), i32> {
     if ptr.is_null() || !ptr.is_aligned() {
         return Err(BITAGILE_ERR_NULL_OR_BOUNDS);
     }
-    // SAFETY: `ptr` is non-null and properly aligned for `u32`.
     unsafe {
         *ptr = val;
     }
@@ -306,7 +306,6 @@ fn write_out_32(ptr: *mut u8, val: &[u8; 32]) -> Result<(), i32> {
     if ptr.is_null() {
         return Err(BITAGILE_ERR_NULL_OR_BOUNDS);
     }
-    // SAFETY: `ptr` is non-null, `u8` has alignment 1, and caller provides a 32-byte output buffer.
     let out_slice = unsafe { std::slice::from_raw_parts_mut(ptr, 32) };
     out_slice.copy_from_slice(val);
     Ok(())
@@ -426,8 +425,6 @@ pub extern "C" fn bitagile_verify_p2mr_root(
         if out_leaf_version.is_null() {
             return Err(BITAGILE_ERR_NULL_OR_BOUNDS);
         }
-        // Control block max valid size is 1 + 32 * 128 = 4,097 bytes; read up to 65,536 so
-        // oversized control blocks (> 4,097 and <= 65,536) deterministically return MALFORMED_CONTROL_BLOCK.
         let control = read_byte_slice(control_ptr, control_len, BITAGILE_FFI_MAX_SLICE_BYTES)?;
         let script = read_byte_slice(script_ptr, script_len, BITAGILE_FFI_MAX_SLICE_BYTES)?;
         let expected_program = read_fixed_32(program_32_ptr)?;
@@ -592,7 +589,7 @@ fn dispatch_op_checkagilesig(
     }
 }
 
-/// Evaluates `OP_CHECKAGILESIG` (`0xba`) inside a BitAgile P2MR leaf (`(0xc2, 0xc4)` or `(0xc8, 0xca)`).
+/// Evaluates `OP_CHECKAGILESIG` (`0xba`) inside a BitAgile P2MR leaf (`(0xc8, 0xca)` or legacy `(0xc2, 0xc4)`).
 #[no_mangle]
 #[allow(clippy::not_unsafe_ptr_arg_deref)]
 pub extern "C" fn bitagile_verify_op_checkagilesig(
@@ -701,7 +698,6 @@ fn verify_single_witness_inner(
         .copied()
         .ok_or(BITAGILE_ERR_MALFORMED_SCRIPT_OR_WITNESS)?;
 
-    // Check control block geometry first, then S2 circuit breaker before Merkle/crypto work.
     let cb = CompactControlBlock::from_bytes(cb_bytes).map_err(|e| map_wallet_error(&e))?;
     let state = resolved.state_for_leaf(cb.leaf_version)?;
     if state == SuiteLifecycleState::DisabledS2 {
@@ -709,8 +705,6 @@ fn verify_single_witness_inner(
     }
     let is_s1 = state == SuiteLifecycleState::IsolatedS1;
 
-    // Fast direct delegation to agile_p2mr_wallet::verify_p2mr_spend under default leaf profile
-    // whenever 0xc0 uses a standard 64-byte SIGHASH_DEFAULT signature.
     let sig_len = witness_slices.first().map_or(0, |s| s.len());
     let can_delegate_direct = resolved.leaf_profile == BITAGILE_LEAF_PROFILE_DEFAULT
         && (cb.leaf_version != LEAF_VERSION_CLASSICAL || sig_len != 65);
@@ -730,7 +724,6 @@ fn verify_single_witness_inner(
         return Ok((total_vcu, is_s1));
     }
 
-    // Collision-free (0xc8, 0xca) profile or 65-byte BIP-342 sighash-tagged 0xc0 spend:
     cb.verify_inclusion(leaf_script, merkle_root)
         .map_err(|e| map_wallet_error(&e))?;
 
@@ -906,7 +899,6 @@ pub extern "C" fn bitagile_verify_transaction(
             });
         }
 
-        // Direct delegation to agile_p2mr_wallet::verify_agile_transaction on default profile!
         if resolved.leaf_profile == BITAGILE_LEAF_PROFILE_DEFAULT
             && resolved.s1_vcu_surcharge == 0
             && resolved.effective_max_vcu == MAX_BLOCK_VCU
@@ -920,8 +912,6 @@ pub extern "C" fn bitagile_verify_transaction(
             return Ok(BITAGILE_OK);
         }
 
-        // Extended profile path ((0xc8, 0xca) BIP-441 mode, custom VCU budget/surcharge, or 65B sighash):
-        // Follows the exact 5-step deterministic precedence of verify_agile_transaction.
         let mut has_s1_input = false;
         let mut parsed_cbs = Vec::with_capacity(tx_inputs.len());
         let mut planned_vcus = Vec::with_capacity(tx_inputs.len());
@@ -996,9 +986,7 @@ pub extern "C" fn bitagile_verify_transaction(
     })
 }
 
-/// FFI panic-containment self-test (Spec 04 §3.2 rule 1):
-/// triggers an explicit Rust `panic!` inside `catch_unwind` when `trigger_panic != 0`
-/// and proves `-1` ([`BITAGILE_ERR_PANIC`]) is returned cleanly across `extern "C"`.
+/// FFI panic-containment self-test (Spec 04 §3.2 rule 1).
 #[no_mangle]
 pub extern "C" fn bitagile_ffi_self_test_catch_unwind(trigger_panic: u8) -> i32 {
     guard_ffi(|| {

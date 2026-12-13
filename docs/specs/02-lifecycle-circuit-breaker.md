@@ -1,11 +1,12 @@
 # Spec 02: Three-State Cryptographic Circuit Breaker and Legacy-Output Rescue
 
-- **Status**: Draft v0.3.0
-- **Updated**: 2026-12-11
+- **Status**: Draft v0.3.1
+- **Updated**: 2026-12-13
+- **Change note (v0.3.1)**: per ADR 0002, default P2MR post-quantum leaf versions are renumbered from `(0xc2, 0xc4)` to `(0xc8, 0xca)` so `0xc2` remains free for BIP-440/441.
 - **Change note (v0.3.0)**: per ADR 0001, the S2 rescue paths are an orthogonal leaf or Commit-Delay-Reveal; Seed-Lifting becomes a future mechanism; the §3.4 exception is widened; the `0xc6` VCU row is removed.
 - **Depends on**: `Spec 00`, `Spec 01`
 - **Related standards**: BIP-9 / Speedy Trial, BIP-360, BIP-361
-- **Related decisions**: [`docs/adr/0001-stark-verifier-architecture.md`](../adr/0001-stark-verifier-architecture.md)
+- **Related decisions**: [`docs/adr/0001-stark-verifier-architecture.md`](../adr/0001-stark-verifier-architecture.md), [`docs/adr/0002-p2mr-leaf-version-renumbering.md`](../adr/0002-p2mr-leaf-version-renumbering.md)
 
 ## 1. Motivation: the weakest-link problem for a fungible currency
 
@@ -27,7 +28,7 @@ Consensus and mempool policy track a three-valued state `State(suite) in { S0, S
 +-----------------+                                        +---------+---------+
          ^                                                           |
          |  funds moved to a new P2MR output with orthogonal         | [practical break imminent /
-         |  safe leaves (0xc0 / 0xc2 / 0xc4)                         |  isolation window expires]
+         |  safe leaves (0xc0 / 0xc8 / 0xca)                         |  isolation window expires]
          |                                                           v
 +--------+--------+  orthogonal backup leaf spend, or legacy-output  +-------------------+
 |  S0' · Upgraded | <----------------------------------------------- |   S2 · Disabled   |
@@ -42,7 +43,7 @@ Consensus and mempool policy track a three-valued state `State(suite) in { S0, S
 | :--- | :--- | :--- | :--- |
 | **`S0` (Active)** | Default state | The suite verifies signatures and unlocks UTXOs normally | None |
 | **`S1` (Isolated)** | Cryptographic-warning deployment activates (e.g. estimated attacker capability nears a threshold, or estimated security drops below 100 bits) | The suite may still sign to spend existing UTXOs, with an additional `sigops`/VCU surcharge to discourage leaving funds in place | **Drain-only rule**: every non-`OP_RETURN` output of a transaction that contains any `S1` input **MUST** be a Witness v2+ (`P2MR`) script. Funds MUST NOT flow back to `P2PK` / `P2PKH` / `P2WPKH` / `P2TR` |
-| **`S2` (Disabled)** | Emergency disable height reached, or the canary fast-track (§2.2) locks in | **All bare-public-key / bare-signature spend paths of the suite are rejected**: legacy ECDSA/Schnorr key-path spends, and spends through the compromised `leaf_version`, fail with `SCRIPT_ERR_SUITE_DISABLED`. The only exception is the reveal step of a matured Commit-Delay-Reveal commitment (§3.1) | Only two spend paths remain: <br>1. A non-disabled orthogonal leaf in the same `P2MR` tree (e.g. a `0xc2` lattice leaf or a `0xc4` hash leaf); <br>2. **Commit-Delay-Reveal** (§3.1) for legacy outputs whose public key has not been exposed. Its reveal transaction is subject to the drain-only output rule. Outputs with neither path are covered by §3.4 |
+| **`S2` (Disabled)** | Emergency disable height reached, or the canary fast-track (§2.2) locks in | **All bare-public-key / bare-signature spend paths of the suite are rejected**: legacy ECDSA/Schnorr key-path spends, and spends through the compromised `leaf_version`, fail with `SCRIPT_ERR_SUITE_DISABLED`. The only exception is the reveal step of a matured Commit-Delay-Reveal commitment (§3.1) | Only two spend paths remain: <br>1. A non-disabled orthogonal leaf in the same `P2MR` tree (e.g. a `0xc8` lattice leaf or a `0xca` hash leaf); <br>2. **Commit-Delay-Reveal** (§3.1) for legacy outputs whose public key has not been exposed. Its reveal transaction is subject to the drain-only output rule. Outputs with neither path are covered by §3.4 |
 
 ### 2.2 Dual-speed activation
 
@@ -60,7 +61,7 @@ The lifecycle machinery is introduced by the single BitAgile activation soft for
 | `S0 -> S1` | A version-bits deployment per suite (scheduled sunset), whose effect is predefined by the activation fork: the drain-only output rule plus the VCU surcharge |
 | `S1 -> S2` | Either the scheduled height fixed by the same deployment, or the canary fast-track: a valid canary solution confirmed on chain plus the fixed grace period. The canary instances and grace period are committed in the activation fork |
 | `S0 -> S2` (direct) | Canary fast-track only |
-| Adding a new `alg_tag` to an existing leaf version, or a new native `leaf_version` suite (`0xc8..0xfe`) | A new soft fork |
+| Adding a new `alg_tag` to an existing leaf version, or a new native `leaf_version` suite (`0xcc..0xfe`) | A new soft fork |
 | Giving meaning to the reserved `0xc6` leaf version (a proof verifier; Spec 03, research) | A new soft fork. Not part of v1 (ADR 0001) |
 
 ## 3. Legacy-output rescue in `S2`
@@ -167,13 +168,13 @@ Post-quantum algorithms differ widely in signature size and CPU verification cos
 | Verification operation | Per-op `VCU` | Max per block (`floor(80,000 / VCU)`) | Estimated worst-case time, single core `[UNMEASURED — Phase 1]` |
 | :--- | :--- | :--- | :--- |
 | `0xc0` Schnorr (`secp256k1`) | `10 VCU` | 8,000 | ~35 µs EC double-scalar multiplication (floor 7 VCU; 10 kept as margin) |
-| `0xc2` `FN-DSA-512` / `1024` | `10 VCU` / `20 VCU` | 8,000 / 4,000 | ~30–65 µs integer NTT polynomial check across both parameter sets (10 VCU requires FN-DSA-512 worst case ≤ 50 µs) |
-| `0xc2` `ML-DSA-44` / `65` | `15 VCU` / `25 VCU` | 5,333 / 3,200 | ~50–85 µs matrix-vector NTT check across both parameter sets (15 VCU requires ML-DSA-44 worst case ≤ 75 µs) |
-| `0xc4` `SHRIMPS` / `SHRINCS` | `60 VCU` | 1,333 | ~150–300 µs, thousands of SHA-256 chain hashes |
+| `0xc8` `FN-DSA-512` / `1024` | `10 VCU` / `20 VCU` | 8,000 / 4,000 | ~30–65 µs integer NTT polynomial check across both parameter sets (10 VCU requires FN-DSA-512 worst case ≤ 50 µs) |
+| `0xc8` `ML-DSA-44` / `65` | `15 VCU` / `25 VCU` | 5,333 / 3,200 | ~50–85 µs matrix-vector NTT check across both parameter sets (15 VCU requires ML-DSA-44 worst case ≤ 75 µs) |
+| `0xca` `SHRIMPS` / `SHRINCS` | `60 VCU` | 1,333 | ~150–300 µs, thousands of SHA-256 chain hashes |
 
 Notes:
 
 - **Arithmetic check**: for every row, `max_per_block × VCU <= 80,000` (8,000×10, 4,000×20, 5,333×15 = 79,995, 3,200×25, and 1,333×60 = 79,980 are all at or below 80,000).
 - **Proof verifiers (future)**: a future proof-verifier leaf (`0xc6`, Spec 03, research) would need its own measured cost class. Phase 1 measured 10.05–12.71 ms per RISC Zero succinct verification and 14.1–26.8 ms for the Plonky3 proxy (ADR 0001), well above a single 800 VCU (4 ms) slot.
-- **`SLH-DSA-SHA2-128s` (`0xc4`, `alg_tag = 0x12`)** has no assigned cost yet `[UNMEASURED — Phase 1]`. It MUST be assigned one before activation, using the same rule.
+- **`SLH-DSA-SHA2-128s` (`0xca`, `alg_tag = 0x12`)** has no assigned cost yet `[UNMEASURED — Phase 1]`. It MUST be assigned one before activation, using the same rule.
 - All per-operation timings above are estimates. They are replaced by measured values on the reference machine in Phase 1, and every `VCU` value is recomputed from those measurements with the rule above.

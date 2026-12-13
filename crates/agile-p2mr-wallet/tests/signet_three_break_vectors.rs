@@ -4,7 +4,7 @@
 //! Cross-implementation conformance test suite for `tests/vectors/signet_three_break_repro.json` (`s4d`).
 //!
 //! Verifies all 4 epochs of the three-break Signet failover rehearsal across both
-//! `default` `(0xc0, 0xc2, 0xc4)` and `bip441compat` `(0xc0, 0xc8, 0xca)` leaf profiles
+//! canonical v0.3.1 `default` `(0xc0, 0xc8, 0xca)` and transition `legacy_v030` `(0xc0, 0xc2, 0xc4)` leaf profiles
 //! using public verification artifacts only (zero mnemonics, zero master seeds, zero private keys).
 
 use std::fs;
@@ -24,8 +24,8 @@ use agile_primitives::{
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
-const LEAF_LATTICE_BIP441: u8 = 0xc8;
-const LEAF_HASH_BIP441: u8 = 0xca;
+const LEAF_LATTICE_LEGACY_V030: u8 = 0xc2;
+const LEAF_HASH_LEGACY_V030: u8 = 0xc4;
 
 #[derive(Debug, Deserialize)]
 struct VectorBundle {
@@ -292,8 +292,8 @@ fn evaluate_vector_case(
         };
     }
 
-    // Collision-free BIP-441 profile (`0xc0`, `0xc8`, `0xca`):
-    assert_eq!(profile, "bip441compat");
+    // Legacy v0.3.0 transition profile (`0xc0`, `0xc2`, `0xc4`):
+    assert_eq!(profile, "legacy_v030");
     if single_wit.len() < 3
         || single_wit.len() > 4
         || single_wit
@@ -315,9 +315,9 @@ fn evaluate_vector_case(
 
     let (st, per_input_vcu) = if cb.leaf_version == LEAF_VERSION_CLASSICAL {
         (st_c0, SchnorrSecp256k1Suite::VCU_COST)
-    } else if cb.leaf_version == LEAF_LATTICE_BIP441 {
+    } else if cb.leaf_version == LEAF_LATTICE_LEGACY_V030 {
         (st_lat, MlDsa44Suite::VCU_COST)
-    } else if cb.leaf_version == LEAF_HASH_BIP441 {
+    } else if cb.leaf_version == LEAF_HASH_LEGACY_V030 {
         (st_hash, SlhDsaSha2_128sSuite::VCU_COST)
     } else {
         return Err("UnsupportedSuite");
@@ -361,7 +361,7 @@ fn evaluate_vector_case(
         assert_eq!(leaf_script[2], OP_PUSHBYTES_32);
         assert_eq!(leaf_script[35], OP_CHECKAGILESIG);
         let pk_commit = &leaf_script[3..35];
-        if cb.leaf_version == LEAF_LATTICE_BIP441 {
+        if cb.leaf_version == LEAF_LATTICE_LEGACY_V030 {
             let computed = MlDsa44Suite
                 .pk_commitment(&single_wit[1])
                 .map_err(|_| "VerificationFailed")?;
@@ -391,7 +391,7 @@ fn evaluate_vector_case(
 fn test_vector_file_provenance_and_zero_secret_material() {
     let (raw, bundle) = load_vector_file();
     assert_eq!(bundle.schema_version, 1);
-    assert_eq!(bundle.provenance.spec_version, "0.3.0");
+    assert_eq!(bundle.provenance.spec_version, "0.3.1");
     assert_eq!(bundle.provenance.max_block_weight_wu, 4_000_000);
     assert_eq!(bundle.provenance.max_block_vcu, 80_000);
     assert_eq!(bundle.provenance.git_commit.len(), 40);

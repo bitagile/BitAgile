@@ -3,12 +3,8 @@
 
 //! `bitagile-demo-cli`: deterministic Signet/Regtest Witness v2 `P2MR` transaction builder,
 //! three-break chaos failover driver, WAL counter rollback simulator, and integer-only
-//! signature verification microbenchmark tool for Sprint 4′ (`tests/sim_algo_compromise.py`).
-//!
-//! Security & hygiene guarantees (`.trellis/spec/backend/database-guidelines.md`):
-//! - Never writes mnemonics, 64-byte seeds, or derived secret keys to stdout, stderr, or disk.
-//! - Uses 100% integer arithmetic (`#![deny(clippy::float_arithmetic)]`), reporting nanosecond
-//!   verification latencies and exact SegWit `WU` / `vB` / `VCU` counts.
+//! signature verification microbenchmark tool for Spec 01 Draft v0.3.1 (`(0xc0, 0xc8, 0xca)`
+//! canonical default + `legacy_v030` `(0xc0, 0xc2, 0xc4)` transition profile).
 
 use std::env;
 use std::fs;
@@ -35,22 +31,22 @@ use sha2::{Digest, Sha256};
 const DEFAULT_DEMO_MNEMONIC: &str =
     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
 
-const LEAF_LATTICE_BIP441_COMPAT: u8 = 0xc8;
-const LEAF_HASH_BIP441_COMPAT: u8 = 0xca;
+const LEAF_LATTICE_LEGACY_V030: u8 = 0xc2;
+const LEAF_HASH_LEGACY_V030: u8 = 0xc4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum LeafProfileMode {
     DefaultSpec01,
-    Bip441Compat,
+    LegacyV030,
 }
 
 impl LeafProfileMode {
     fn parse(s: &str) -> Result<Self, String> {
         match s {
-            "default" => Ok(Self::DefaultSpec01),
-            "bip441compat" => Ok(Self::Bip441Compat),
+            "default" | "bip441compat" => Ok(Self::DefaultSpec01),
+            "legacy_v030" => Ok(Self::LegacyV030),
             other => Err(format!(
-                "unknown --leaf-profile '{other}' (expected default|bip441compat)"
+                "unknown --leaf-profile '{other}' (expected default|legacy_v030|bip441compat)"
             )),
         }
     }
@@ -58,21 +54,21 @@ impl LeafProfileMode {
     const fn as_str(self) -> &'static str {
         match self {
             Self::DefaultSpec01 => "default",
-            Self::Bip441Compat => "bip441compat",
+            Self::LegacyV030 => "legacy_v030",
         }
     }
 
     const fn lattice_lv(self) -> u8 {
         match self {
             Self::DefaultSpec01 => LEAF_VERSION_LATTICE,
-            Self::Bip441Compat => LEAF_LATTICE_BIP441_COMPAT,
+            Self::LegacyV030 => LEAF_LATTICE_LEGACY_V030,
         }
     }
 
     const fn hash_lv(self) -> u8 {
         match self {
             Self::DefaultSpec01 => LEAF_VERSION_HASH,
-            Self::Bip441Compat => LEAF_HASH_BIP441_COMPAT,
+            Self::LegacyV030 => LEAF_HASH_LEGACY_V030,
         }
     }
 }
@@ -196,7 +192,7 @@ fn build_profile_three_leaf_tree(
         });
     }
 
-    // BIP-441 collision-free (0xc0 depth 1, 0xc8 ML-DSA-44 + 0xca SLH-DSA-SHA2-128s depth 2)
+    // Legacy v0.3.0 wire profile (0xc0 depth 1, 0xc2 ML-DSA-44 + 0xc4 SLH-DSA-SHA2-128s depth 2)
     let c0_leaf =
         AgileLeaf::new_classical_schnorr(&bundle.schnorr.public_key).map_err(|e| e.to_string())?;
     let mut ml_script = Vec::with_capacity(36);
@@ -214,16 +210,16 @@ fn build_profile_three_leaf_tree(
     slh_script.push(OP_CHECKAGILESIG);
 
     let h_c0 = c0_leaf.leaf_hash;
-    let h_c8 = tapleaf_hash(LEAF_LATTICE_BIP441_COMPAT, &ml_script);
-    let h_ca = tapleaf_hash(LEAF_HASH_BIP441_COMPAT, &slh_script);
-    let b1 = tapbranch_hash(&h_c8, &h_ca);
+    let h_c2 = tapleaf_hash(LEAF_LATTICE_LEGACY_V030, &ml_script);
+    let h_c4 = tapleaf_hash(LEAF_HASH_LEGACY_V030, &slh_script);
+    let b1 = tapbranch_hash(&h_c2, &h_c4);
     let root = tapbranch_hash(&h_c0, &b1);
 
     let cb_c0 =
         CompactControlBlock::new(LEAF_VERSION_CLASSICAL, vec![b1]).map_err(|e| e.to_string())?;
-    let cb_c8 = CompactControlBlock::new(LEAF_LATTICE_BIP441_COMPAT, vec![h_ca, h_c0])
+    let cb_c2 = CompactControlBlock::new(LEAF_LATTICE_LEGACY_V030, vec![h_c4, h_c0])
         .map_err(|e| e.to_string())?;
-    let cb_ca = CompactControlBlock::new(LEAF_HASH_BIP441_COMPAT, vec![h_c8, h_c0])
+    let cb_c4 = CompactControlBlock::new(LEAF_HASH_LEGACY_V030, vec![h_c2, h_c0])
         .map_err(|e| e.to_string())?;
 
     let spk = encode_p2mr_script_pubkey(&root);
@@ -242,17 +238,17 @@ fn build_profile_three_leaf_tree(
                 c0_commit,
             ),
             (
-                LEAF_LATTICE_BIP441_COMPAT,
+                LEAF_LATTICE_LEGACY_V030,
                 MlDsa44Suite::ALG_TAG,
                 ml_script,
-                cb_c8,
+                cb_c2,
                 ml_commit,
             ),
             (
-                LEAF_HASH_BIP441_COMPAT,
+                LEAF_HASH_LEGACY_V030,
                 SlhDsaSha2_128sSuite::ALG_TAG,
                 slh_script,
-                cb_ca,
+                cb_c4,
                 slh_commit,
             ),
         ],
@@ -264,14 +260,12 @@ fn append_compact_size(out: &mut Vec<u8>, len: usize) {
     out.extend_from_slice(&buf[..n]);
 }
 
-/// Serializes a deterministic SegWit transaction (`nVersion = 2`, `nLockTime = 0`)
-/// and returns `(raw_tx_bytes, txid_hex, wtxid_hex, non_witness_bytes, witness_bytes, weight_wu, vbytes)`.
 fn serialize_segwit_transaction(
     input_witnesses: &[Vec<Vec<u8>>],
     outputs: &[TxOutputScript],
 ) -> (Vec<u8>, String, String, usize, usize, usize, usize) {
     let mut non_wit = Vec::new();
-    non_wit.extend_from_slice(&2i32.to_le_bytes()); // nVersion = 2
+    non_wit.extend_from_slice(&2i32.to_le_bytes());
     append_compact_size(&mut non_wit, input_witnesses.len());
     for idx in 0..input_witnesses.len() {
         let mut prev_txid = [0x5au8; 32];
@@ -279,8 +273,8 @@ fn serialize_segwit_transaction(
         prev_txid[1] = ((idx >> 8) & 0xff) as u8;
         non_wit.extend_from_slice(&prev_txid);
         non_wit.extend_from_slice(&(idx as u32).to_le_bytes());
-        non_wit.push(0x00); // empty scriptSig
-        non_wit.extend_from_slice(&0xffff_fffdu32.to_le_bytes()); // RBF-enabled sequence
+        non_wit.push(0x00);
+        non_wit.extend_from_slice(&0xffff_fffdu32.to_le_bytes());
     }
     append_compact_size(&mut non_wit, outputs.len());
     let per_out_sats: u64 = 100_000_000;
@@ -296,18 +290,16 @@ fn serialize_segwit_transaction(
     }
     let locktime_bytes = 0u32.to_le_bytes();
 
-    // Full txid (double-SHA256 of legacy non-witness serialization)
     let mut legacy = non_wit.clone();
     legacy.extend_from_slice(&locktime_bytes);
     let txid_le = Sha256::digest(Sha256::digest(&legacy));
     let mut txid_be = txid_le;
     txid_be.reverse();
 
-    // Full SegWit serialization
     let mut full = Vec::new();
-    full.extend_from_slice(&non_wit[..4]); // nVersion
-    full.extend_from_slice(&[0x00, 0x01]); // marker + flag
-    full.extend_from_slice(&non_wit[4..]); // vin + vout
+    full.extend_from_slice(&non_wit[..4]);
+    full.extend_from_slice(&[0x00, 0x01]);
+    full.extend_from_slice(&non_wit[4..]);
 
     let mut wit_payload = Vec::new();
     for stack in input_witnesses {
@@ -325,7 +317,7 @@ fn serialize_segwit_transaction(
     wtxid_be.reverse();
 
     let non_witness_bytes = legacy.len();
-    let witness_bytes = 2 + wit_payload.len(); // marker + flag + witness fields
+    let witness_bytes = 2 + wit_payload.len();
     let weight_wu = non_witness_bytes * 4 + witness_bytes;
     let vbytes = weight_wu.div_ceil(4);
 
@@ -352,7 +344,6 @@ fn build_destination_outputs(
             outs.push(TxOutputScript::p2mr_from_root(bundle.tree.merkle_root()));
         }
         DestKind::SelfHealingP2mr => {
-            // Build upgraded P2MR tree omitting any S1/S2 suites (or fall back to the 2 PQ leaves if only 1 S0 remains)
             let change_root =
                 match FailoverSelector::build_self_healing_change_tree(bundle, wallet_policy) {
                     Ok(t) => *t.merkle_root(),
@@ -468,7 +459,6 @@ fn evaluate_transaction_consensus(
         };
     }
 
-    // Extended evaluation supporting BIP-441 collision-free (0xc8, 0xca) and custom max_vcu cap:
     let mut has_s1 = false;
     let mut total_vcu: u32 = 0;
 
@@ -702,7 +692,6 @@ fn simulate_counter_rollback_recovery(
         let mut store = AtomicCounterStore::open_or_init(&state_file, slot_cfg, auth_key)
             .map_err(|e| e.to_string())?;
 
-        // 1. Legitimate initial stateful advance (counter = 0 leased, next = 1 persisted):
         let first = FailoverSelector::sign_stateful_with_stateless_fallback(
             bundle,
             sighash,
@@ -715,7 +704,6 @@ fn simulate_counter_rollback_recovery(
             return Err("expected initial stateful mock signature to succeed".to_string());
         }
 
-        // Corrupt the persisted WAL state MAC on disk to simulate backup rollback / tampering:
         let mut raw = fs::read(&state_file).map_err(|e| e.to_string())?;
         let mid_idx = raw.len() / 2;
         if let Some(mid) = raw.get_mut(mid_idx) {
@@ -723,7 +711,6 @@ fn simulate_counter_rollback_recovery(
         }
         fs::write(&state_file, &raw).map_err(|e| e.to_string())?;
 
-        // Re-open store and verify transparent stateless 0xc4 SLH-DSA-SHA2-128s fallback!
         let auth_key2 = StorageAuthKey::new([0x3cu8; 32]);
         let slot_cfg2 = DeviceSlotConfig::new(7, [0xa5u8; 16]).map_err(|e| e.to_string())?;
         let mut reopened = AtomicCounterStore::open_or_init(&state_file, slot_cfg2, auth_key2)
@@ -815,7 +802,6 @@ fn run_sign_or_verify(args: &[String], allow_forced_invalid: bool) -> Result<(),
                 true,
             )
         } else {
-            // Automatic FailoverSelector routing:
             let selected = FailoverSelector::select_spend_leaf(&bundle.tree, &wallet_policy)
                 .map_err(|e| e.to_string())?;
             let mapped_lv = match selected.compiled_leaf.leaf.leaf_version {
@@ -929,8 +915,8 @@ fn run_bench_verify(args: &[String]) -> Result<(), String> {
     let sighash = [0x42u8; 32];
 
     let (wit_c0, _, _) = sign_specific_leaf(&bundle, &tree, LEAF_VERSION_CLASSICAL, &sighash)?;
-    let (wit_c2, _, _) = sign_specific_leaf(&bundle, &tree, LEAF_VERSION_LATTICE, &sighash)?;
-    let (wit_c4, _, _) = sign_specific_leaf(&bundle, &tree, LEAF_VERSION_HASH, &sighash)?;
+    let (wit_c8, _, _) = sign_specific_leaf(&bundle, &tree, LEAF_VERSION_LATTICE, &sighash)?;
+    let (wit_ca, _, _) = sign_specific_leaf(&bundle, &tree, LEAF_VERSION_HASH, &sighash)?;
 
     let (c0_min, c0_med, c0_p95, c0_max) = measure_suite_ns(iterations, || {
         let refs: Vec<&[u8]> = wit_c0.iter().map(Vec::as_slice).collect();
@@ -939,15 +925,15 @@ fn run_bench_verify(args: &[String]) -> Result<(), String> {
             .map_err(|e| e.to_string())
     })?;
 
-    let (c2_min, c2_med, c2_p95, c2_max) = measure_suite_ns(iterations, || {
-        let refs: Vec<&[u8]> = wit_c2.iter().map(Vec::as_slice).collect();
+    let (c8_min, c8_med, c8_p95, c8_max) = measure_suite_ns(iterations, || {
+        let refs: Vec<&[u8]> = wit_c8.iter().map(Vec::as_slice).collect();
         verify_p2mr_spend(&tree.merkle_root, &sighash, &refs)
             .map(|_| ())
             .map_err(|e| e.to_string())
     })?;
 
-    let (c4_min, c4_med, c4_p95, c4_max) = measure_suite_ns(iterations, || {
-        let refs: Vec<&[u8]> = wit_c4.iter().map(Vec::as_slice).collect();
+    let (ca_min, ca_med, ca_p95, ca_max) = measure_suite_ns(iterations, || {
+        let refs: Vec<&[u8]> = wit_ca.iter().map(Vec::as_slice).collect();
         verify_p2mr_spend(&tree.merkle_root, &sighash, &refs)
             .map(|_| ())
             .map_err(|e| e.to_string())
@@ -968,26 +954,26 @@ fn run_bench_verify(args: &[String]) -> Result<(), String> {
                 max_ns: c0_max,
             },
             SuiteBenchJson {
-                suite_id_hex: "0xc2",
+                suite_id_hex: "0xc8",
                 alg_tag_hex: "0x03",
                 suite_name: "ml_dsa_44",
                 vcu_cost: MlDsa44Suite::VCU_COST,
                 iterations,
-                min_ns: c2_min,
-                median_ns: c2_med,
-                p95_ns: c2_p95,
-                max_ns: c2_max,
+                min_ns: c8_min,
+                median_ns: c8_med,
+                p95_ns: c8_p95,
+                max_ns: c8_max,
             },
             SuiteBenchJson {
-                suite_id_hex: "0xc4",
+                suite_id_hex: "0xca",
                 alg_tag_hex: "0x12",
                 suite_name: "slh_dsa_sha2_128s",
                 vcu_cost: SlhDsaSha2_128sSuite::VCU_COST,
                 iterations,
-                min_ns: c4_min,
-                median_ns: c4_med,
-                p95_ns: c4_p95,
-                max_ns: c4_max,
+                min_ns: ca_min,
+                median_ns: ca_med,
+                p95_ns: ca_p95,
+                max_ns: ca_max,
             },
         ],
     };

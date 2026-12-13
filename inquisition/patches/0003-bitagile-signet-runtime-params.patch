@@ -77,21 +77,21 @@ index 4ea50e7..1ba86ca 100644
  #include <string>
  #include <vector>
  
-@@ -39,6 +43,13 @@ struct ConsensusResult {
+@@ -37,6 +41,13 @@
+     uint32_t consumed_vcu{0};
+     bool s1_drain_enforced{false};
      std::string reject_reason;
- };
- 
++};
++
 +/** Orthogonal cryptographic suite family identifiers for Signet runtime scheduling. */
 +enum class SuiteKind : uint8_t {
 +    Classical = 0,
 +    Lattice = 1,
 +    Hash = 2
-+};
-+
+ };
+ 
  /** Returns true iff `spk` is a 34-byte Witness v2 P2MR scriptPubKey: `OP_2 (0x52) OP_PUSHBYTES_32 (0x20) <32B>`. */
- inline bool IsWitnessV2P2mrScriptPubKey(const std::vector<uint8_t>& spk) noexcept {
-     return spk.size() == 34 && spk[0] == 0x52 && spk[1] == 0x20;
-@@ -85,6 +96,134 @@ inline const char* RejectReasonForFfiError(int32_t code) noexcept {
+@@ -85,6 +96,134 @@
      }
  }
  
@@ -156,11 +156,11 @@ index 4ea50e7..1ba86ca 100644
 +        out = SuiteKind::Classical;
 +        return true;
 +    }
-+    if (name == "lattice" || name == "0xc2" || name == "0xc8" || name == "mldsa44") {
++    if (name == "lattice" || name == "0xc8" || name == "0xc2" || name == "mldsa44") {
 +        out = SuiteKind::Lattice;
 +        return true;
 +    }
-+    if (name == "hash" || name == "0xc4" || name == "0xca" || name == "slhdsa") {
++    if (name == "hash" || name == "0xca" || name == "0xc4" || name == "slhdsa") {
 +        out = SuiteKind::Hash;
 +        return true;
 +    }
@@ -226,7 +226,7 @@ index 4ea50e7..1ba86ca 100644
  /**
   * Evaluates a single Witness v2 P2MR input under either:
   * - Part (a) plain BIP-360 v0.13.0 (`bitagile_active == false`, `0 <= m <= 128`), or
-@@ -110,7 +249,6 @@ inline ConsensusResult EvaluateWitnessV2Input(
+@@ -110,7 +249,6 @@
          return {false, BITAGILE_ERR_MALFORMED_SCRIPT_OR_WITNESS, 0, false, "witness-program-empty"};
      }
  
@@ -234,7 +234,7 @@ index 4ea50e7..1ba86ca 100644
      size_t effective_count = raw_items.size();
      if (effective_count >= 2 && !raw_items.back().empty() && raw_items.back()[0] == 0x50) {
          effective_count -= 1;
-@@ -140,15 +278,12 @@ inline ConsensusResult EvaluateWitnessV2Input(
+@@ -140,15 +278,12 @@
          return {false, root_rc, 0, false, RejectReasonForFfiError(root_rc)};
      }
  
@@ -250,15 +250,15 @@ index 4ea50e7..1ba86ca 100644
          if (script.size() == 34 && script[0] == 0x20 && script[33] == 0xac) {
              if (effective_count != 3) {
                  return {false, BITAGILE_ERR_MALFORMED_SCRIPT_OR_WITNESS, 0, false, "cleanstack-or-missing-sig"};
-@@ -181,7 +316,6 @@ inline ConsensusResult EvaluateWitnessV2Input(
+@@ -181,7 +316,6 @@
          return {false, BITAGILE_ERR_MALFORMED_SCRIPT_OR_WITNESS, 0, false, "unsupported-tapscript-in-minimal-harness"};
      }
  
--    // BitAgile post-quantum leaf path (0xc2/0xc4 or 0xc8/0xca).
+-    // BitAgile post-quantum leaf path (0xc8/0xca default or 0xc2/0xc4 legacy_v030).
      if (bitagile_active && IsActiveAgilePqcLeafVersion(leaf_version, policy)) {
          if (control.size() < 33) {
              return {false, BITAGILE_ERR_MALFORMED_CONTROL_BLOCK, 0, false, "bitagile-pqc-requires-depth-ge-1"};
-@@ -219,7 +353,6 @@ inline ConsensusResult EvaluateWitnessV2Input(
+@@ -219,7 +353,6 @@
          return {true, BITAGILE_OK, vcu, is_s1 != 0, ""};
      }
  
@@ -266,7 +266,7 @@ index 4ea50e7..1ba86ca 100644
      if (discourage_upgradable_taproot_version) {
          return {false, BITAGILE_ERR_UNSUPPORTED_SUITE, 0, false, "discourage-upgradable-taproot-version"};
      }
-@@ -243,7 +376,6 @@ inline ConsensusResult ValidateSignetTransaction(
+@@ -243,7 +376,6 @@
          return {false, BITAGILE_ERR_MALFORMED_SCRIPT_OR_WITNESS, 0, false, "bad-txns-vin-empty"};
      }
  
@@ -274,16 +274,12 @@ index 4ea50e7..1ba86ca 100644
      static const uint8_t kEmptyByte = 0;
      std::vector<BitAgileByteSlice> out_slices;
      out_slices.reserve(tx.vout_script_pubkeys.size());
-@@ -323,6 +455,243 @@ inline ConsensusResult ConnectSignetBlock(
+@@ -323,6 +455,239 @@
      return {true, BITAGILE_OK, static_cast<uint32_t>(block_vcu.load()), any_s1_drain, ""};
  }
  
 +/**
-+ * Runtime height-indexed & canary-reactive Signet schedule table (Sprint 4'A).
-+ *
-+ * Parses `-bitagilelifecycle`, `-bitagileleafprofile`, `-bitagiles1surcharge`, and `-bitagilecanary`,
-+ * resolves `BitAgilePolicyConfig` at block height `h`, detects confirmed on-chain canary solutions,
-+ * and rolls back canary triggers cleanly on `DisconnectBlock`.
++ * Runtime height-indexed & canary-reactive Signet schedule table (Sprint 4'A / Spec 01 v0.3.1).
 + */
 +class LifecycleScheduleTable {
 +public:
@@ -318,14 +314,14 @@ index 4ea50e7..1ba86ca 100644
 +        }
 +    }
 +
-+    /** Parses `-bitagileleafprofile=default|bip441compat`. */
++    /** Parses `-bitagileleafprofile=default|legacy_v030|bip441compat`. */
 +    bool ParseLeafProfileArg(const std::string& arg) noexcept {
-+        if (arg == "default") {
++        if (arg == "default" || arg == "bip441compat") {
 +            leaf_profile = BITAGILE_LEAF_PROFILE_DEFAULT;
 +            return true;
 +        }
-+        if (arg == "bip441compat") {
-+            leaf_profile = BITAGILE_LEAF_PROFILE_BIP441_COMPAT;
++        if (arg == "legacy_v030") {
++            leaf_profile = BITAGILE_LEAF_PROFILE_LEGACY_V030;
 +            return true;
 +        }
 +        return false;
@@ -404,11 +400,11 @@ index 4ea50e7..1ba86ca 100644
 +        const std::vector<std::vector<std::vector<uint8_t>>>& witness_stacks
 +    ) noexcept {
 +        if (height < 0) return;
-+        const uint8_t lat_lv = (leaf_profile == BITAGILE_LEAF_PROFILE_BIP441_COMPAT)
-+            ? BITAGILE_LEAF_LATTICE_BIP441_COMPAT
++        const uint8_t lat_lv = (leaf_profile == BITAGILE_LEAF_PROFILE_LEGACY_V030)
++            ? BITAGILE_LEAF_LATTICE_LEGACY_V030
 +            : BITAGILE_LEAF_LATTICE_DEFAULT;
-+        const uint8_t hash_lv = (leaf_profile == BITAGILE_LEAF_PROFILE_BIP441_COMPAT)
-+            ? BITAGILE_LEAF_HASH_BIP441_COMPAT
++        const uint8_t hash_lv = (leaf_profile == BITAGILE_LEAF_PROFILE_LEGACY_V030)
++            ? BITAGILE_LEAF_HASH_LEGACY_V030
 +            : BITAGILE_LEAF_HASH_DEFAULT;
 +
 +        for (const auto& raw_items : witness_stacks) {
@@ -503,7 +499,7 @@ index 4ea50e7..1ba86ca 100644
 +            << "\"height\":" << tip_height << ","
 +            << "\"abi_version\":" << bitagile_abi_version() << ","
 +            << "\"leaf_profile\":\""
-+            << (leaf_profile == BITAGILE_LEAF_PROFILE_BIP441_COMPAT ? "bip441compat" : "default") << "\","
++            << (leaf_profile == BITAGILE_LEAF_PROFILE_LEGACY_V030 ? "legacy_v030" : "default") << "\","
 +            << "\"s1_vcu_surcharge\":" << s1_vcu_surcharge << ","
 +            << "\"max_block_vcu\":" << ((max_vcu_budget == 0) ? BITAGILE_MAX_BLOCK_VCU : max_vcu_budget) << ","
 +            << "\"suites\":{"

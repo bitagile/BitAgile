@@ -481,7 +481,7 @@ void RunSuite1FfiSafetyAndCatchUnwind() {
     assert(bitagile_verify_p2mr_root(nullptr, 33, buf32, 32, buf32, 1, &out_u8) == BITAGILE_ERR_NULL_OR_BOUNDS);
     assert(bitagile_verify_schnorr_tapscript(buf32, buf32, buf32, BITAGILE_MAX_WITNESS_ELEMENT_BYTES + 1,
                                              &policy, &out_u32, &out_u8) == BITAGILE_ERR_NULL_OR_BOUNDS);
-    assert(bitagile_verify_op_checkagilesig(0xc2, 0x03, buf32, 32, buf32, BITAGILE_MAX_WITNESS_ELEMENT_BYTES + 1,
+    assert(bitagile_verify_op_checkagilesig(0xc8, 0x03, buf32, 32, buf32, BITAGILE_MAX_WITNESS_ELEMENT_BYTES + 1,
                                             buf32, buf32, 32, &policy, &out_u32, &out_u8) == BITAGILE_ERR_NULL_OR_BOUNDS);
 
     BitAgilePolicyConfig bad_budget = policy;
@@ -692,7 +692,7 @@ void RunSuite3Sprint1GoldenVectors(const std::string& golden_path) {
         assert(out_lv == lv);
     }
 
-    std::cout << "  -> PASS (0xc0, 0xc2, 0xc4 leaf hashes, control blocks & bcrt1z address match byte-for-byte)\n";
+    std::cout << "  -> PASS (0xc0, 0xc8, 0xca leaf hashes, control blocks & bcrt1z address match byte-for-byte)\n";
 }
 
 // ============================================================================
@@ -721,10 +721,10 @@ void RunSuite4And5SignetConsensusDrill(const std::string& drill_json_path) {
     const auto opret_out = HexDecode(drill.at("op_return_output_hex").str_val);
 
     const auto in_c0 = ParseFixtureInput(drill.at("default_0xc0"));
-    const auto in_c2 = ParseFixtureInput(drill.at("default_0xc2_mldsa44"));
-    const auto in_c4 = ParseFixtureInput(drill.at("default_0xc4_slhdsa"));
-    const auto in_c8 = ParseFixtureInput(drill.at("compat_0xc8_mldsa44"));
-    const auto in_ca = ParseFixtureInput(drill.at("compat_0xca_slhdsa"));
+    const auto in_c8 = ParseFixtureInput(drill.at("default_0xc8_mldsa44"));
+    const auto in_ca = ParseFixtureInput(drill.at("default_0xca_slhdsa"));
+    const auto in_c2_leg = ParseFixtureInput(drill.at("legacy_0xc2_mldsa44"));
+    const auto in_c4_leg = ParseFixtureInput(drill.at("legacy_0xc4_slhdsa"));
 
     bitagile::ConsensusTransaction coinbase_tx;
     coinbase_tx.is_coinbase = true;
@@ -795,24 +795,24 @@ void RunSuite4And5SignetConsensusDrill(const std::string& drill_json_path) {
            BITAGILE_OK);
     assert(ffi_vcu == 10 && ffi_s1 == 1);
 
-    // Epoch 3: 0xc0 enters DisabledS2 -> 0xc0 rejected; 0xc2 ML-DSA-44 leaf mined (15 VCU)!
+    // Epoch 3: 0xc0 enters DisabledS2 -> 0xc0 rejected; canonical 0xc8 ML-DSA-44 leaf mined (15 VCU)!
     policy.state_classical = BITAGILE_STATE_DISABLED_S2;
     auto blk_e3_c0_fail = bitagile::ConnectSignetBlock({coinbase_tx, tx_s1_drain_p2mr}, true, true, policy);
     assert(!blk_e3_c0_fail.ok && blk_e3_c0_fail.ffi_code == BITAGILE_ERR_SUITE_DISABLED);
 
     bitagile::ConsensusTransaction tx_e3_mldsa;
-    tx_e3_mldsa.vin = {in_c2};
+    tx_e3_mldsa.vin = {in_c8};
     tx_e3_mldsa.vout_script_pubkeys = {p2mr_out};
     auto blk_e3_ok = bitagile::ConnectSignetBlock({coinbase_tx, tx_e3_mldsa}, true, true, policy);
     assert(blk_e3_ok.ok && blk_e3_ok.consumed_vcu == 15 && !blk_e3_ok.s1_drain_enforced);
 
-    // Epoch 4: 0xc2 ML-DSA-44 ALSO enters DisabledS2 -> 0xc4 SLH-DSA-SHA2-128s leaf mined (60 VCU)!
+    // Epoch 4: 0xc8 ML-DSA-44 ALSO enters DisabledS2 -> canonical 0xca SLH-DSA-SHA2-128s leaf mined (60 VCU)!
     policy.state_lattice = BITAGILE_STATE_DISABLED_S2;
-    auto blk_e4_c2_fail = bitagile::ConnectSignetBlock({coinbase_tx, tx_e3_mldsa}, true, true, policy);
-    assert(!blk_e4_c2_fail.ok && blk_e4_c2_fail.ffi_code == BITAGILE_ERR_SUITE_DISABLED);
+    auto blk_e4_c8_fail = bitagile::ConnectSignetBlock({coinbase_tx, tx_e3_mldsa}, true, true, policy);
+    assert(!blk_e4_c8_fail.ok && blk_e4_c8_fail.ffi_code == BITAGILE_ERR_SUITE_DISABLED);
 
     bitagile::ConsensusTransaction tx_e4_slhdsa;
-    tx_e4_slhdsa.vin = {in_c4};
+    tx_e4_slhdsa.vin = {in_ca};
     tx_e4_slhdsa.vout_script_pubkeys = {p2mr_out};
     auto blk_e4_ok = bitagile::ConnectSignetBlock({coinbase_tx, tx_e4_slhdsa}, true, true, policy);
     assert(blk_e4_ok.ok && blk_e4_ok.consumed_vcu == 60 && !blk_e4_ok.s1_drain_enforced);
@@ -823,22 +823,22 @@ void RunSuite4And5SignetConsensusDrill(const std::string& drill_json_path) {
     auto blk_tampered = bitagile::ConnectSignetBlock({coinbase_tx, tx_tampered}, true, true, policy);
     assert(!blk_tampered.ok && blk_tampered.ffi_code == BITAGILE_ERR_SIG_VERIFICATION_FAILED);
 
-    // BIP-441 Collision-Free Profile (0xc8, 0xca):
-    BitAgilePolicyConfig compat_policy{
-        BITAGILE_LEAF_PROFILE_BIP441_COMPAT,
+    // Legacy v0.3.0 Transition Profile (0xc2, 0xc4):
+    BitAgilePolicyConfig legacy_policy{
+        BITAGILE_LEAF_PROFILE_LEGACY_V030,
         BITAGILE_STATE_ACTIVE_S0,
         BITAGILE_STATE_ACTIVE_S0,
         BITAGILE_STATE_ACTIVE_S0,
         0,
         BITAGILE_MAX_BLOCK_VCU
     };
-    bitagile::ConsensusTransaction tx_compat;
-    tx_compat.vin = {in_c8, in_ca};
-    tx_compat.vout_script_pubkeys = {p2mr_out};
-    auto blk_compat = bitagile::ConnectSignetBlock({coinbase_tx, tx_compat}, true, true, compat_policy);
-    assert(blk_compat.ok && blk_compat.consumed_vcu == 75); // 15 + 60 VCU
+    bitagile::ConsensusTransaction tx_legacy;
+    tx_legacy.vin = {in_c2_leg, in_c4_leg};
+    tx_legacy.vout_script_pubkeys = {p2mr_out};
+    auto blk_legacy = bitagile::ConnectSignetBlock({coinbase_tx, tx_legacy}, true, true, legacy_policy);
+    assert(blk_legacy.ok && blk_legacy.consumed_vcu == 75); // 15 + 60 VCU
 
-    std::cout << "  -> PASS (S1->P2WPKH/P2TR/OP_RETURN rejected as InvalidS1DrainOutput; S1->P2MR mined; 4-epoch failover + (0xc8,0xca) clean)\n";
+    std::cout << "  -> PASS (S1->P2WPKH/P2TR/OP_RETURN rejected as InvalidS1DrainOutput; S1->P2MR mined; 4-epoch (0xc8,0xca) + legacy_v030 (0xc2,0xc4) clean)\n";
 
     // Suite 5: Block-Level 80,000 VCU Ceiling (bad-blk-vcu)
     std::cout << "[Suite 5] Verifying block-level 80,000 VCU cap (bad-blk-vcu)...\n";
@@ -887,9 +887,9 @@ void RunSuite6RuntimeLifecycleAndCanaryReorg(const std::string& drill_json_path)
     const auto p2wpkh_out = HexDecode(drill.at("legacy_p2wpkh_output_hex").str_val);
 
     const auto in_c0 = ParseFixtureInput(drill.at("default_0xc0"));
-    const auto in_c2 = ParseFixtureInput(drill.at("default_0xc2_mldsa44"));
-    const auto in_c4 = ParseFixtureInput(drill.at("default_0xc4_slhdsa"));
-    const auto in_c8 = ParseFixtureInput(drill.at("compat_0xc8_mldsa44"));
+    const auto in_c8 = ParseFixtureInput(drill.at("default_0xc8_mldsa44"));
+    const auto in_ca = ParseFixtureInput(drill.at("default_0xca_slhdsa"));
+    const auto in_c2_leg = ParseFixtureInput(drill.at("legacy_0xc2_mldsa44"));
 
     bitagile::ConsensusTransaction coinbase_tx;
     coinbase_tx.is_coinbase = true;
@@ -909,11 +909,11 @@ void RunSuite6RuntimeLifecycleAndCanaryReorg(const std::string& drill_json_path)
     assert(table.ParseLifecycleArg("classical:150:200"));
     assert(table.ParseLifecycleArg("lattice:-1:500"));
 
-    // Extract the 32-byte ML-DSA-44 pk_commitment from in_c2's 36-byte leaf script (bytes 3..35):
-    const auto& c2_script = in_c2.witness.items.at(2);
-    assert(c2_script.size() == 36);
-    const std::string c2_commit_hex = HexEncode(c2_script.data() + 3, 32);
-    assert(table.ParseCanaryArg("lattice:" + c2_commit_hex + ":10"));
+    // Extract the 32-byte ML-DSA-44 pk_commitment from in_c8's 36-byte leaf script (bytes 3..35):
+    const auto& c8_script = in_c8.witness.items.at(2);
+    assert(c8_script.size() == 36);
+    const std::string c8_commit_hex = HexEncode(c8_script.data() + 3, 32);
+    assert(table.ParseCanaryArg("lattice:" + c8_commit_hex + ":10"));
 
     // Height 100 (< 150): classical is S0 -> paying legacy P2WPKH succeeds (10 VCU, no S1 surcharge)
     bitagile::ConsensusTransaction tx_c0_legacy;
@@ -936,51 +936,59 @@ void RunSuite6RuntimeLifecycleAndCanaryReorg(const std::string& drill_json_path)
     auto r200_c0 = table.ConnectSignetBlockAtHeight(200, {coinbase_tx, tx_c0_drain}, true, true);
     assert(!r200_c0.ok && r200_c0.ffi_code == BITAGILE_ERR_SUITE_DISABLED);
 
-    // Height 210: spend 0xc2 ML-DSA-44 (which matches the registered canary commitment!)
-    bitagile::ConsensusTransaction tx_c2;
-    tx_c2.vin = {in_c2};
-    tx_c2.vout_script_pubkeys = {p2mr_out};
-    auto r210_canary = table.ConnectSignetBlockAtHeight(210, {coinbase_tx, tx_c2}, true, true);
+    // Height 210: spend 0xc8 ML-DSA-44 (which matches the registered canary commitment!)
+    bitagile::ConsensusTransaction tx_c8;
+    tx_c8.vin = {in_c8};
+    tx_c8.vout_script_pubkeys = {p2mr_out};
+    auto r210_canary = table.ConnectSignetBlockAtHeight(210, {coinbase_tx, tx_c8}, true, true);
     assert(r210_canary.ok && r210_canary.consumed_vcu == 15);
     assert(table.lattice.canary_triggered_height == 210);
     assert(table.lattice.EffectiveS2Height() == 220); // min(500, 210 + 10) = 220!
 
-    // Height 219 (within 10-block grace period): 0xc2 is STILL spendable so users can migrate!
-    auto r219 = table.ConnectSignetBlockAtHeight(219, {coinbase_tx, tx_c2}, true, true);
+    // Height 219 (within 10-block grace period): 0xc8 is STILL spendable so users can migrate!
+    auto r219 = table.ConnectSignetBlockAtHeight(219, {coinbase_tx, tx_c8}, true, true);
     assert(r219.ok);
 
-    // Height 220 (grace window expired!): 0xc2 fast-tracked to S2 -> rejected; 0xc4 SLH-DSA succeeds!
-    auto r220_c2_fail = table.ConnectSignetBlockAtHeight(220, {coinbase_tx, tx_c2}, true, true);
-    assert(!r220_c2_fail.ok && r220_c2_fail.ffi_code == BITAGILE_ERR_SUITE_DISABLED);
+    // Height 220 (grace window expired!): 0xc8 fast-tracked to S2 -> rejected; 0xca SLH-DSA succeeds!
+    auto r220_c8_fail = table.ConnectSignetBlockAtHeight(220, {coinbase_tx, tx_c8}, true, true);
+    assert(!r220_c8_fail.ok && r220_c8_fail.ffi_code == BITAGILE_ERR_SUITE_DISABLED);
 
-    bitagile::ConsensusTransaction tx_c4;
-    tx_c4.vin = {in_c4};
-    tx_c4.vout_script_pubkeys = {p2mr_out};
-    auto r220_c4_ok = table.ConnectSignetBlockAtHeight(220, {coinbase_tx, tx_c4}, true, true);
-    assert(r220_c4_ok.ok && r220_c4_ok.consumed_vcu == 60);
+    bitagile::ConsensusTransaction tx_ca;
+    tx_ca.vin = {in_ca};
+    tx_ca.vout_script_pubkeys = {p2mr_out};
+    auto r220_ca_ok = table.ConnectSignetBlockAtHeight(220, {coinbase_tx, tx_ca}, true, true);
+    assert(r220_ca_ok.ok && r220_ca_ok.consumed_vcu == 60);
 
     // Simulate chain reorg disconnecting back to height 210 (`OnDisconnectBlock(210)`):
     // Canary trigger MUST unwind cleanly so height 220 restores lattice to S0!
     table.OnDisconnectBlock(210);
     assert(table.lattice.canary_triggered_height == -1);
     assert(table.lattice.EffectiveS2Height() == 500);
-    auto r220_after_reorg = table.ConnectSignetBlockAtHeight(220, {coinbase_tx, tx_c2}, true, true);
+    auto r220_after_reorg = table.ConnectSignetBlockAtHeight(220, {coinbase_tx, tx_c8}, true, true);
     assert(r220_after_reorg.ok);
 
-    // Verify `getbitagileinfo` JSON formatting & `bip441compat` profile toggle:
+    // Verify `getbitagileinfo` JSON formatting, `bip441compat` alias & `legacy_v030` profile toggle:
     const std::string info_json = table.FormatGetBitAgileInfoJson(225);
     const JsonValue parsed_info = ParseJsonBoundedDepth(info_json);
     assert(parsed_info.at("height").num_val == 225);
     assert(parsed_info.at("abi_version").num_val == 1);
+    assert(parsed_info.at("leaf_profile").str_val == "default");
     assert(parsed_info.at("suites").at("classical").at("state").str_val == "S2_DISABLED");
 
-    bitagile::LifecycleScheduleTable compat_table;
-    assert(compat_table.ParseLeafProfileArg("bip441compat"));
-    bitagile::ConsensusTransaction tx_c8;
-    tx_c8.vin = {in_c8};
-    tx_c8.vout_script_pubkeys = {p2mr_out};
-    auto r_compat = compat_table.ConnectSignetBlockAtHeight(50, {coinbase_tx, tx_c8}, true, true);
-    assert(r_compat.ok && r_compat.consumed_vcu == 15);
+    bitagile::LifecycleScheduleTable alias_table;
+    assert(alias_table.ParseLeafProfileArg("bip441compat"));
+    auto r_alias = alias_table.ConnectSignetBlockAtHeight(50, {coinbase_tx, tx_c8}, true, true);
+    assert(r_alias.ok && r_alias.consumed_vcu == 15);
+
+    bitagile::LifecycleScheduleTable legacy_table;
+    assert(legacy_table.ParseLeafProfileArg("legacy_v030"));
+    bitagile::ConsensusTransaction tx_c2_leg;
+    tx_c2_leg.vin = {in_c2_leg};
+    tx_c2_leg.vout_script_pubkeys = {p2mr_out};
+    auto r_leg = legacy_table.ConnectSignetBlockAtHeight(50, {coinbase_tx, tx_c2_leg}, true, true);
+    assert(r_leg.ok && r_leg.consumed_vcu == 15);
+    const JsonValue leg_info = ParseJsonBoundedDepth(legacy_table.FormatGetBitAgileInfoJson(50));
+    assert(leg_info.at("leaf_profile").str_val == "legacy_v030");
 
     std::cout << "  -> PASS (height schedules, canary fast-track + 10-block grace, DisconnectBlock reorg & getbitagileinfo clean)\n";
 }

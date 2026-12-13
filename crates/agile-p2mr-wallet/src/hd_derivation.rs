@@ -66,9 +66,9 @@ impl AgileNetwork {
 pub enum SuiteFamily {
     /// `0'`: `secp256k1` classical Schnorr (`0xc0`).
     ClassicalSchnorr = 0,
-    /// `1'`: structured lattice (`ML-DSA`, `0xc2`).
+    /// `1'`: structured lattice (`ML-DSA`, `0xc8`).
     StructuredLattice = 1,
-    /// `2'`: symmetric hash-only (`SLH-DSA`, `0xc4`).
+    /// `2'`: symmetric hash-only (`SLH-DSA`, `0xca`).
     SymmetricHash = 2,
 }
 

@@ -25,6 +25,6 @@
     "docs/specs/01-bip-agile-p2mr-and-hd-wallet.md",
     "docs/credibility-plan.md"
   ],
-  "notes": "Follows ADR 0001 precedent: ADR 0002 is submitted as Proposed with full Spec 01 v0.3.1 edit checklist; normative spec mutation awaits owner acceptance.",
+  "notes": "ADR 0002 accepted (Option b: (0xc8, 0xca) + Sub-option K1: suite_family_id 0x01/0x02) and implemented across Specs 00/01/02/04, crates, FFI, Inquisition patches, and vectors in PR #45 (0eeca93).",
   "meta": {}
 }

@@ -38,9 +38,9 @@ pub const OP_CHECKAGILESIG: u8 = 0xba;
 /// Classical `secp256k1` BIP-342 leaf version (`0xc0`).
 pub const LEAF_VERSION_CLASSICAL: u8 = 0xc0;
 /// Structured-lattice post-quantum leaf version (`0xc2`).
-pub const LEAF_VERSION_LATTICE: u8 = 0xc2;
+pub const LEAF_VERSION_LATTICE: u8 = 0xc8;
 /// Symmetric-hash post-quantum leaf version (`0xc4`).
-pub const LEAF_VERSION_HASH: u8 = 0xc4;
+pub const LEAF_VERSION_HASH: u8 = 0xca;
 /// Reserved (unassigned in v1 per ADR 0001) STARK leaf version (`0xc6`).
 pub const LEAF_VERSION_RESERVED_STARK: u8 = 0xc6;
 
@@ -803,7 +803,7 @@ pub fn verify_p2mr_spend(
 ) -> Result<u32, AgileWalletError> {
     if witness_stack.len() < 3 || witness_stack.len() > 4 {
         return Err(AgileWalletError::MalformedWitness(
-            "P2MR witness stack must contain 3 (0xc0) or 4 (0xc2/0xc4) elements",
+            "P2MR witness stack must contain 3 (0xc0) or 4 (0xc8/0xca) elements",
         ));
     }
     for elem in witness_stack {
@@ -860,7 +860,7 @@ pub fn verify_p2mr_spend(
         LEAF_VERSION_LATTICE | LEAF_VERSION_HASH => {
             if witness_stack.len() != 4 {
                 return Err(AgileWalletError::MalformedWitness(
-                    "0xc2/0xc4 agile spend requires exactly 4 witness elements [sig, raw_pk, script, control_block]",
+                    "0xc8/0xca agile spend requires exactly 4 witness elements [sig, raw_pk, script, control_block]",
                 ));
             }
             if leaf_script.len() != 36

@@ -30,7 +30,7 @@ class TestSimAlgoCompromise(unittest.TestCase):
 
         default_prof, compat_prof = profiles[0], profiles[1]
         self.assertEqual(default_prof["leaf_profile"], "default")
-        self.assertEqual(compat_prof["leaf_profile"], "bip441compat")
+        self.assertEqual(compat_prof["leaf_profile"], "legacy_v030")
         self.assertNotEqual(default_prof["receive_address"], compat_prof["receive_address"])
 
         for prof in (default_prof, compat_prof):
@@ -40,14 +40,14 @@ class TestSimAlgoCompromise(unittest.TestCase):
             addrs = {row["receive_address"] for row in prof["epochs"]}
             self.assertEqual(addrs, {prof["receive_address"]})
 
-        # Verify suite progression: 0xc0 -> 0xc0 (S1) -> 0xc2/0xc8 -> 0xc4/0xca
+        # Verify suite progression: canonical default (0xc0, 0xc8, 0xca) vs legacy_v030 (0xc0, 0xc2, 0xc4)
         self.assertEqual(
             [r["suite_id"] for r in default_prof["epochs"]],
-            ["0xc0", "0xc0", "0xc2", "0xc4"],
+            ["0xc0", "0xc0", "0xc8", "0xca"],
         )
         self.assertEqual(
             [r["suite_id"] for r in compat_prof["epochs"]],
-            ["0xc0", "0xc0", "0xc8", "0xca"],
+            ["0xc0", "0xc0", "0xc2", "0xc4"],
         )
         self.assertTrue(default_prof["epochs"][1]["s1_drain_enforced"])
         self.assertTrue(default_prof["epochs"][3]["counter_rollback_recovered"])

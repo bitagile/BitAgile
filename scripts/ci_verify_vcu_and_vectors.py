@@ -30,6 +30,8 @@ MAX_BLOCK_VCU = 80_000
 
 EPOCH_WEIGHT_BY_SUITE = {
     "0xc0": 465,
+    "0xc8": 4220,
+    "0xca": 8374,
     "0xc2": 4220,
     "0xc4": 8374,
 }
@@ -156,7 +158,7 @@ def run_cli_json(cli_bin: Path, args: List[str]) -> Dict[str, Any]:
 def collect_consensus_digest_matrix(cli_bin: Path) -> List[Dict[str, Any]]:
     """Run deterministic 4-epoch + negative VCU boundary checks across both leaf profiles."""
     records: List[Dict[str, Any]] = []
-    for profile in ("default", "bip441compat"):
+    for profile in ("default", "legacy_v030"):
         epoch_specs = [
             ("epoch1_s0_classical", ["sign-spend", "--leaf-profile", profile, "--classical", "S0", "--lattice", "S0", "--hash", "S0", "--dest-kind", "p2mr"]),
             ("epoch2_s1_drain", ["sign-spend", "--leaf-profile", profile, "--classical", "S1", "--lattice", "S0", "--hash", "S0", "--force-suite", "0xc0", "--dest-kind", "self-healing-p2mr", "--include-op-return"]),
@@ -305,7 +307,7 @@ def run_capture(
 
     report = {
         "schema_version": 1,
-        "spec_version": "0.3.0",
+        "spec_version": "0.3.1",
         "platform_id": platform_id,
         "os_arch": f"{platform.system()}-{platform.machine()}",
         "cpu_model": detect_cpu_model(),
@@ -371,7 +373,7 @@ def compare_platform_reports(reports: List[Dict[str, Any]]) -> Dict[str, Any]:
                         f"{other['platform_id']}={other_row[field]!r}"
                     )
 
-    suite_order = ["0xc0", "0xc2", "0xc4"]
+    suite_order = ["0xc0", "0xc8", "0xca"]
     merged_calibration: List[Dict[str, Any]] = []
     for suite_hex in suite_order:
         per_platform = {}
@@ -453,7 +455,7 @@ def format_comparison_markdown(summary: Dict[str, Any]) -> str:
             "",
             "### Empirical VCU Calibration (`1 VCU = 5 µs`, `80,000 VCU = 400 ms` Target)",
             "",
-            "| Suite | Spec v0.3.0 `VCU` | Max Observed p95 `VCU` Floor | Recommended `VCU` (`>= ceil(p95/5µs)`) | Worst Full `4M WU` Block p95 |",
+            "| Suite | Spec v0.3.1 `VCU` | Max Observed p95 `VCU` Floor | Recommended `VCU` (`>= ceil(p95/5µs)`) | Worst Full `4M WU` Block p95 |",
             "| :--- | :--- | :--- | :--- | :--- |",
         ]
     )
