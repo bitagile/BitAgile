@@ -1,0 +1,20 @@
+# BitAgile Patched Bitcoin Inquisition 29.x Signet Node Unit Template
+# Operator deployment template for Debian Bookworm Linux hosts (not active on build machine).
+
+[Unit]
+Description=BitAgile Patched Bitcoin Inquisition 29.x Signet Node
+After=network-online.target
+
+[Service]
+Type=simple
+User=bitagile
+Group=bitagile
+WorkingDirectory=/var/lib/bitagile-signet
+ExecStart=/usr/local/bin/bitcoind -signet -conf=/etc/bitagile-signet/bitcoin.signet.conf -datadir=/var/lib/bitagile-signet
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/bitagile-signet

@@ -1,0 +1,32 @@
+{
+  "id": "s4c-public-signet-and-repro-kit",
+  "name": "s4c-public-signet-and-repro-kit",
+  "title": "Sprint 4 prime C: Public BitAgile Signet Infrastructure-as-Code, Faucet, and One-Command Reproduction Kit",
+  "description": "Deliver public BitAgile Signet deployment configs (custom signetchallenge, 1 signer + 2 seed nodes, rate-limited multi-epoch faucet, explorer patch) and scripts/reproduce_signet_demo.sh.",
+  "status": "review",
+  "dev_type": "infra",
+  "scope": "inquisition-deploy-repro",
+  "package": null,
+  "priority": "P1",
+  "creator": "isaac.liu",
+  "assignee": "isaac.liu",
+  "createdAt": "2026-12-13",
+  "completedAt": null,
+  "branch": "feat/s4c-public-signet-and-repro-kit",
+  "base_branch": "feat/s4a-signet-runtime-packaging",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": "12-13-sprint4-public-signet-demo",
+  "relatedFiles": [
+    "docs/roadmap.md",
+    "docs/credibility-plan.md",
+    "research/inquisition/report.md",
+    "inquisition/deploy/README.md",
+    "scripts/reproduce_signet_demo.sh"
+  ],
+  "notes": "Paid cloud server provisioning (~$50-$105/mo) requires explicit project-owner approval; local 3-node containerized Signet runs offline via docker-compose.signet-repro.yml.",
+  "meta": {}
+}
