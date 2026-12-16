@@ -1,9 +1,9 @@
 # BitAgile Roadmap — Revision 1: Adoption-Oriented MVP
 
 - **Status**: Accepted by the project owner, 2026-12-09
-- **Updated**: 2026-12-16 (Sprints 1, 3′, and 4′, Tracks L & M, [ADR 0002](./adr/0002-p2mr-leaf-version-renumbering.md) v0.3.1, ARMv8 `+sha2`, and live 3-node Docker Signet reproduction merged on `main`)
+- **Updated**: 2026-12-16 (Sprints 1, 3′, and 4′, Tracks L, M & P, [ADR 0002](./adr/0002-p2mr-leaf-version-renumbering.md) v0.3.1, ARMv8 `+sha2`, live 3-node Docker Signet reproduction, and Spec 05 seed-ownership attestation CLI merged on `main`)
 - **Supersedes**: the 12-week sprint plan in Spec 04 §4 (v0.2.0), which now points here
-- **Related**: `docs/specs/00`–`04` (`Draft v0.3.1`; Spec 03 is research); Trellis tasks listed in §6
+- **Related**: `docs/specs/00`–`05` (`Draft v0.3.1`; Spec 03 is research, Spec 05 is off-chain seed-ownership attestation); Trellis tasks listed in §6
 
 ## 1. Why the roadmap changed
 
@@ -38,7 +38,7 @@ Each gate is a pass/fail condition. Claude reviews each task's handoff, and the 
 | **Sprint 3′** ✅ (local/repro ready) | Inquisition research, BIP-360 port (`0001`), and BitAgile FFI/lifecycle rules (`0002`, `0003`) on Bitcoin Inquisition 29.x | C4 | Merged on `main` (PR #43 + PR #46); upstream Inquisition PR gated on owner |
 | ~~**Sprint 2**~~ (cancelled) | ~~`stark-crypto-vm`~~. Cancelled by the Phase 1 NO-GO. No `crates/stark-crypto-vm`; research code stays in `research/stark-spike/` | — | — |
 | **Track R** (optional research, C5a) | One fixed-shape measurement: a real signature-verification (or seed-rescue C1) AIR at trace width ≤ 64, SHA-256 commitments, zero-copy verifier | C5a | Measured against all the ADR 0001 limits (65,536 B, 4 ms, 4 MiB, standard hash, provable soundness, reproducible key). Only a pass reopens `0xc6` |
-| **Track P** (product, C5b) | Seed-ownership attestation: (1) measure C1 proving on a laptop CPU (Metal or plain CPU, outside a sandbox); (2) define the attestation format (proof + journal: target output key, a challenge/timestamp in place of the `sighash` slot, derivation path) | C5b | (1) a `results.csv` row for C1 on a laptop; (2) owner approves the format |
+| **Track P** ✅ (spec, Metal bench & CLI merged) | Seed-ownership attestation: (1) C1 proving measured on Apple M4 Pro Metal (`149.27 s` cold / `77.53 s` warm prove, `11.14–12.28 ms` verify, `223,402 B` proof, `results.csv` row 43); (2) `bitagile.seed-attest.v1` spec ([Spec 05](./specs/05-seed-ownership-attestation.md)) and reference `host attest` / `verify-attest` CLI | C5b | Merged on `main` (PR #48 + PR #49); standalone verifier binary & custody/PoR pilot validation next |
 | **Sprint 4′** ✅ (local Docker verified; VPS/outreach gated) | Public signet demo: three consecutive simulated breaks with no address change; benchmark report; one-command Docker 3-node repro kit (`scripts/reproduce_signet_demo.sh --local`) | C1–C4 | End-to-end 3-node Docker Signet & 4-epoch chaos drill PASS on `main` (PR #46); public VPS & Delving post gated on owner |
 | **Later** | Post-activation sweep tool (C3b); hardware wallet and HSM integrations; FN-DSA and SHRINCS/SHRIMPS once their standards are final | C1, C3 | Depends on BIP-360 progress |
 
@@ -66,7 +66,7 @@ Tracks L and M and the Inquisition research can start immediately and in paralle
 | Revenue line | Built on | Earliest |
 | :--- | :--- | :--- |
 | Quantum-risk assessment and migration planning for custodians, ETF issuers, and treasuries | C3a exposure scanner | After Track M |
-| Proof-of-seed-ownership attestations (off-chain) | C5b (Track P), on the Phase 1 C1 relation | After Track P. Phase 1 proved C1 in 5.05 s on an L4 GPU; laptop proving is ~2 min **[estimate]** until Track P measures it. MPC/multisig custody needs a different relation |
+| Proof-of-seed-ownership attestations (off-chain) | C5b (Track P), on the Phase 1 C1 relation | Ready for pilot validation (Track P merged in PR #48–#49). Measured C1 proving: `5.05 s` on L4 GPU, `149.27 s` cold / `77.53 s` warm on Apple M4 Pro Metal (`11.14–12.28 ms` verify, `223,402 B` proof). MPC/multisig custody needs a different relation |
 | Enterprise SDK, HSM and hardware-wallet integration, support (open-core) | C1 | Grows with BIP-360 progress |
 | Grants (non-dilutive runway) | C2 + C4 public work | Track L posting + Sprint 3′ |
 
