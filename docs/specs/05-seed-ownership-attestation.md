@@ -126,3 +126,30 @@ A verifier MUST reject the attestation unless **all** of the following checks pa
 - **RISC Zero 3.1.0 soundness floor**: RISC Zero 3.1.0's default succinct STARK uses BabyBear extension-4 with Poseidon2 commitments (`97.14`-bit toy-model conjectured, `74.88`-bit strict, `41.57`-bit proven soundness). This is adequate for short-lived, challenge-bound off-chain attestations where a verifier enforces freshness (`expires_at_unix`), but verifiers requiring `>= 100`-bit proven post-quantum soundness should track upstream STARK parameter upgrades.
 - **No Groth16 wrapping**: Wrapping the succinct STARK in Groth16 is explicitly prohibited in `bitagile.seed-attest.v1` because Groth16 relies on pairing-friendly elliptic curves (vulnerable to Shor's algorithm) and a trusted setup.
 - **Derivation path privacy**: Revealing `path` in the journal exposes which account/index slot was attested (though not the `xpub`, `xprv`, or sibling keys). Future v0.2.0 revisions may hash `path` with a blinding salt if path privacy is required.
+
+## 6. Reference CLI Implementation
+
+The reference prover and verifier CLI are implemented in `research/stark-spike/zkvm/host` (`src/attest.rs` + `src/main.rs`):
+
+```bash
+# Build with Apple Silicon Metal (or --features cuda on NVIDIA GPUs, or --features prove on CPU):
+cd research/stark-spike/zkvm
+cargo build --release -p host --features metal
+
+# 1. Generate a local attestation using the zero-secret BIP-86 test vector (or --seed-hex <128-hex> locally):
+./target/release/host attest \
+  --test-vector \
+  --network mainnet \
+  --path "m/86'/0'/0'/0/0" \
+  --nonce-hex 4242424242424242424242424242424242424242424242424242424242424242 \
+  --context "bitagile-por:demo:2026-12-16" \
+  --issued-at 1797408000 \
+  --expires-at 1797494400 \
+  --out /tmp/bitagile_spec05_demo.json
+
+# 2. Verify the attestation envelope against Spec 05 §4 (schema, ImageID, SHA-256, STARK verify, Bech32m P2TR, challenge & expiry):
+./target/release/host verify-attest /tmp/bitagile_spec05_demo.json \
+  --expected-nonce 4242424242424242424242424242424242424242424242424242424242424242 \
+  --expected-context "bitagile-por:demo:2026-12-16" \
+  --now-unix 1797408060
+```
