@@ -36,6 +36,7 @@ Generated automatically from `results/results.csv` by `gen_report.py`.
 | `C` | `C2-pbkdf-512_succinct_accel_cuda` | `cuda` | Intel\(R\)\ Xeon\(R\)\ CPU\ @\ 2.20GHz\ \(12c\,\ 52GiB\)\ +\ NVIDIA\ L4\ \(23034\ MiB\) | `succinct` | `sha2+k256-precompile;device=cuda` | 1 | 17,825,792 | 61.148 | 23.160 | 223,402 | 88 | 4.84 | 12.12 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
 | `C` | `C1-seed_succinct_accel_cuda` | `cuda` | Intel\(R\)\ Xeon\(R\)\ CPU\ @\ 2.20GHz\ \(12c\,\ 52GiB\)\ +\ NVIDIA\ L4\ \(23034\ MiB\) | `succinct` | `sha2+k256-precompile;device=cuda` | 1 | 1,114,112 | 5.046 | 23.058 | 223,402 | 88 | 5.00 | 12.00 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
 | `C` | `C2-mnemonic_succinct_accel_cuda` | `cuda` | Intel\(R\)\ Xeon\(R\)\ CPU\ @\ 2.20GHz\ \(12c\,\ 52GiB\)\ +\ NVIDIA\ L4\ \(23034\ MiB\) | `succinct` | `sha2+k256-precompile;device=cuda` | 1 | 67,633,152 | 232.635 | 23.200 | 223,402 | 88 | 5.09 | 12.12 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
+| `C` | `C1-seed_succinct_accel_metal` | `metal` | Apple M4 Pro (14c, 48GiB) + Apple M4 Pro (20-core Metal) | `succinct` | `sha2+k256-precompile;device=metal` | 1 | 1,114,112 | 149.270 | 11.143 | 223,402 | 88 | 2.39 | 6.92 | `poseidon2` | 97.14 (toy-model; strict=74.88, proven=41.57; src=risc0-zkvm@3.1.0:prove/tests.rs:1100-1134) |
 
 ### Derived Metric for Benchmark B (`n = 16` Cross-Input Aggregation vs. Native `0xc2` ML-DSA-44)
 
@@ -71,6 +72,7 @@ Non-standard PBKDF2 iteration variants (`C2-pbkdf-1`, `C2-pbkdf-64`, `C2-pbkdf-5
 | `C2-pbkdf-512_succinct_accel_cuda` | [non-standard] | `cuda` (Intel\(R\)\ Xeon\(R\)\ CPU\ @\ 2.20GHz\ \(12c\,\ 52GiB\)\ +\ NVIDIA\ L4\ \(23034\ MiB\)) | 17,825,792 | 17 | 61.148 | 23.160 | 223,402 | 4.84 | No (3.41x cap) | No (5.79x target) |
 | `C1-seed_succinct_accel_cuda` | Standard | `cuda` (Intel\(R\)\ Xeon\(R\)\ CPU\ @\ 2.20GHz\ \(12c\,\ 52GiB\)\ +\ NVIDIA\ L4\ \(23034\ MiB\)) | 1,114,112 | 2 | 5.046 | 23.058 | 223,402 | 5.00 | No (3.41x cap) | No (5.76x target) |
 | `C2-mnemonic_succinct_accel_cuda` | Standard | `cuda` (Intel\(R\)\ Xeon\(R\)\ CPU\ @\ 2.20GHz\ \(12c\,\ 52GiB\)\ +\ NVIDIA\ L4\ \(23034\ MiB\)) | 67,633,152 | 65 | 232.635 | 23.200 | 223,402 | 5.09 | No (3.41x cap) | No (5.80x target) |
+| `C1-seed_succinct_accel_metal` | Standard | `metal` (Apple M4 Pro (14c, 48GiB) + Apple M4 Pro (20-core Metal)) | 1,114,112 | 2 | 149.270 | 11.143 | 223,402 | 2.39 | No (3.41x cap) | No (2.79x target) |
 | Prior Art: bitcoin-dev RISC Zero PoC (Apr 2026) | Standard (BIP-39/32) | Apple M4 Max (Metal/CPU) | n/a | n/a | ~55 | ~1,800 | ~1,700,000 | n/a | No (~25.9x cap) | No (~450x target) |
 | **Spec 02 / Spec 03 Target** | **Consensus Cap** | **Consumer Laptop / Node** | **n/a** | **n/a** | **<= 600** | **<= 4.0** | **<= 65,536** | **<= 4.0** | **Required** | **Required** |
 

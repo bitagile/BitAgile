@@ -37,7 +37,12 @@ fn format_prover_backend(raw_name: String) -> String {
         let _ = raw_name;
         return "local-cuda".to_string();
     }
-    #[cfg(not(feature = "cuda"))]
+    #[cfg(all(not(feature = "cuda"), feature = "metal"))]
+    {
+        let _ = raw_name;
+        return "local-metal".to_string();
+    }
+    #[cfg(not(any(feature = "cuda", feature = "metal")))]
     {
         raw_name
     }
