@@ -171,6 +171,9 @@ run_zkvm_bench() {
   if [[ "$PROVER_DEVICE" == "cuda" ]]; then
     host_feature_args=(--features cuda)
     echo "=== [P1a/P1b] Building zkvm host (BITAGILE_PROVER_DEVICE=cuda, --features cuda, GPU=${GPU_MODEL}) ==="
+  elif [[ "$PROVER_DEVICE" == "metal" ]]; then
+    host_feature_args=(--features metal)
+    echo "=== [P1a/P1b] Building zkvm host (BITAGILE_PROVER_DEVICE=metal, --features metal, GPU=${GPU_MODEL}) ==="
   else
     echo "=== [P1a/P1b] Building zkvm host & guest ELFs (BITAGILE_PROVER_DEVICE=${PROVER_DEVICE}, GPU=${GPU_MODEL}) ==="
   fi
@@ -400,6 +403,9 @@ run_zkvm_bench_c() {
   if [[ "$PROVER_DEVICE" == "cuda" ]]; then
     host_feature_args=(--features cuda)
     echo "=== [P1b] Building zkvm host (BITAGILE_PROVER_DEVICE=cuda, --features cuda, GPU=${GPU_MODEL}) ==="
+  elif [[ "$PROVER_DEVICE" == "metal" ]]; then
+    host_feature_args=(--features metal)
+    echo "=== [P1b] Building zkvm host (BITAGILE_PROVER_DEVICE=metal, --features metal, GPU=${GPU_MODEL}) ==="
   else
     echo "=== [P1b] Building zkvm host & seed_lift guest ELFs (BITAGILE_PROVER_DEVICE=${PROVER_DEVICE}, GPU=${GPU_MODEL}) ==="
   fi

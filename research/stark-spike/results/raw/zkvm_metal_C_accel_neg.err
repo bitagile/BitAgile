@@ -1,0 +1,9 @@
+
+thread 'main' (1) panicked at <redacted>:0:0:
+assertion `left == right` failed: derived Taproot output key Q does not match target_output_key
+  left: [61, 13, 1, 4, 22, 61, 85, 1, 211, 149, 132, 156, 10, 139, 177, 144, 181, 143, 116, 209, 125, 87, 250, 48, 160, 95, 241, 142, 171, 30, 183, 156]
+ right: [166, 8, 105, 240, 219, 207, 29, 198, 89, 201, 206, 203, 175, 128, 80, 19, 94, 169, 232, 205, 196, 135, 5, 63, 29, 198, 136, 9, 73, 220, 104, 76]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+NEGATIVE_TEST_REJECTED bench=C variant=C1-seed accel=sha2+k256-precompile proved=false error=Guest panicked: assertion `left == right` failed: derived Taproot output key Q does not match target_output_key
+  left: [61, 13, 1, 4, 22, 61, 85, 1, 211, 149, 132, 156, 10, 139, 177, 144, 181, 143, 116, 209, 125, 87, 250, 48, 160, 95, 241, 142, 171, 30, 183, 156]
+ right: [166, 8, 105, 240, 219, 207, 29, 198, 89, 201, 206, 203, 175, 128, 80, 19, 94, 169, 232, 205, 196, 135, 5, 63, 29, 198, 136, 9, 73, 220, 104, 76]
