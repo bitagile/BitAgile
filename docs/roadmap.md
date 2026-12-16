@@ -1,9 +1,9 @@
 # BitAgile Roadmap — Revision 1: Adoption-Oriented MVP
 
 - **Status**: Accepted by the project owner, 2026-12-09
-- **Updated**: 2026-12-11 (Phase 1 closed NO-GO on chain; C5 redefined and Sprint 2 cancelled, per [ADR 0001](./adr/0001-stark-verifier-architecture.md))
+- **Updated**: 2026-12-16 (Sprints 1, 3′, and 4′, Tracks L & M, [ADR 0002](./adr/0002-p2mr-leaf-version-renumbering.md) v0.3.1, ARMv8 `+sha2`, and live 3-node Docker Signet reproduction merged on `main`)
 - **Supersedes**: the 12-week sprint plan in Spec 04 §4 (v0.2.0), which now points here
-- **Related**: `docs/specs/00`–`04` (Draft v0.3.0; Spec 03 is research); Trellis tasks listed in §6
+- **Related**: `docs/specs/00`–`04` (`Draft v0.3.1`; Spec 03 is research); Trellis tasks listed in §6
 
 ## 1. Why the roadmap changed
 
@@ -32,14 +32,14 @@ Each gate is a pass/fail condition. Claude reviews each task's handoff, and the 
 | :--- | :--- | :--- | :--- |
 | **Phase 0** ✅ | English v0.2.0 specs, corrections, Delving design-note draft | — | Done (commit `8277838`) |
 | **Phase 1** ✅ | STARK feasibility spike (P1a–P1d): measurements, verifier ADR, go/no-go memo | C5 | Done: NO-GO on chain for both questions; GO off chain for seed ownership ([memo](../research/stark-spike/README.md), [ADR 0001](./adr/0001-stark-verifier-architecture.md)) |
-| **Sprint 1** | Wallet core, narrow scope: Schnorr, ML-DSA-44, SLH-DSA-SHA2-128s (s1a–s1c), plus **BIP-360 conformance and a plain-BIP-360 profile (s1d)** | C1 | Gates in the s1a–s1d PRDs; s1d must pass the BIP-360 reference vectors |
-| **Track L** (parallel) | Suite Lifecycle BIP draft | C2 | Owner approves posting to Delving / bitcoin-dev |
-| **Track M** (parallel) | Exposure scanner CLI | C3a | Works offline against Bitcoin Core RPC; validated on known fixtures |
-| **Sprint 3′** (replaces the old Sprint 3) | Inquisition research, then a BIP-360 port to Inquisition, then BitAgile leaf versions and lifecycle rules as an Inquisition deployment | C4 | (a) BIP-360 deployment PR opened upstream to Bitcoin Inquisition; (b) BitAgile rules running on a signet node we control |
+| **Sprint 1** ✅ | Wallet core, narrow scope: Schnorr (`0xc0`), ML-DSA-44 (`0xc8`), SLH-DSA-SHA2-128s (`0xca`) with hardware SHA-2 acceleration (s1a–s1c), plus **BIP-360 conformance and a plain-BIP-360 profile (s1d)** | C1 | Merged on `main` (PR #43); BIP-360 reference vectors & cross-platform CI passing |
+| **Track L** ✅ (draft ready) | Suite Lifecycle BIP draft (`docs/bips/`) | C2 | Merged on `main` (PR #43); posting to Delving / bitcoin-dev gated on owner |
+| **Track M** ✅ | Exposure scanner CLI (`tools/exposure-scanner`) | C3a | Merged on `main` (PR #43); works offline against Bitcoin Core RPC & validated on fixtures |
+| **Sprint 3′** ✅ (local/repro ready) | Inquisition research, BIP-360 port (`0001`), and BitAgile FFI/lifecycle rules (`0002`, `0003`) on Bitcoin Inquisition 29.x | C4 | Merged on `main` (PR #43 + PR #46); upstream Inquisition PR gated on owner |
 | ~~**Sprint 2**~~ (cancelled) | ~~`stark-crypto-vm`~~. Cancelled by the Phase 1 NO-GO. No `crates/stark-crypto-vm`; research code stays in `research/stark-spike/` | — | — |
 | **Track R** (optional research, C5a) | One fixed-shape measurement: a real signature-verification (or seed-rescue C1) AIR at trace width ≤ 64, SHA-256 commitments, zero-copy verifier | C5a | Measured against all the ADR 0001 limits (65,536 B, 4 ms, 4 MiB, standard hash, provable soundness, reproducible key). Only a pass reopens `0xc6` |
 | **Track P** (product, C5b) | Seed-ownership attestation: (1) measure C1 proving on a laptop CPU (Metal or plain CPU, outside a sandbox); (2) define the attestation format (proof + journal: target output key, a challenge/timestamp in place of the `sighash` slot, derivation path) | C5b | (1) a `results.csv` row for C1 on a laptop; (2) owner approves the format |
-| **Sprint 4′** | Public signet demo: three consecutive simulated breaks with no address change; benchmark report; Delving post with reproducible steps | C1–C4 | Third parties can reproduce the demo from published instructions |
+| **Sprint 4′** ✅ (local Docker verified; VPS/outreach gated) | Public signet demo: three consecutive simulated breaks with no address change; benchmark report; one-command Docker 3-node repro kit (`scripts/reproduce_signet_demo.sh --local`) | C1–C4 | End-to-end 3-node Docker Signet & 4-epoch chaos drill PASS on `main` (PR #46); public VPS & Delving post gated on owner |
 | **Later** | Post-activation sweep tool (C3b); hardware wallet and HSM integrations; FN-DSA and SHRINCS/SHRIMPS once their standards are final | C1, C3 | Depends on BIP-360 progress |
 
 Changes from Spec 04 v0.2.0:
@@ -76,21 +76,21 @@ The protocol work (C2, C4) is a public good and is never monetized directly: no 
 
 | Task | Component | Status |
 | :--- | :--- | :--- |
-| `12-09-p1-stark-feasibility-spike` (P1a–P1d) | C5 | Done; P1d ADR and memo delivered, v0.3.0 spec edit follows |
-| `12-09-sprint1-primitives-p2mr-wallet` (s1a–s1c) | C1 | Implemented in PRs #25–#27 (open for review) |
-| `12-09-s1d-bip360-conformance` | C1 | Implemented in PR #28 (open for review) |
+| `12-09-p1-stark-feasibility-spike` (P1a–P1d) | C5 | Done; P1d ADR and memo delivered, merged on `main` |
+| `12-09-sprint1-primitives-p2mr-wallet` (s1a–s1c) | C1 | Done; merged on `main` (PR #43, upgraded to v0.3.1 + ARMv8 `+sha2`) |
+| `12-09-s1d-bip360-conformance` | C1 | Done; merged on `main` (PR #43) |
 | `12-09-adoption-mvp-roadmap` (parent) | — | Owns this document |
-| ├─ `12-09-rl-lifecycle-bip-draft` | C2 | Implemented in PR #29 (open for review) |
-| ├─ `12-09-rm-exposure-scanner-cli` | C3a | Implemented in PR #24 (open for review) |
-| ├─ `12-09-r3-inquisition-research` | C4 | Implemented in PR #30 (open for review) |
-| ├─ `12-09-r3-inquisition-deployment` | C4 | Implemented in PR #33 (open for review; upstream Inquisition PR gated on owner decision) |
-| ├─ `12-09-rd1-exposure-dataset-pipeline` | Influence flagship ([`influence-plan.md`](./influence-plan.md) §3) | Implemented in PR #31 (open for review) |
-| └─ `12-09-rd2-exposure-dashboard-site` | Influence flagship | Implemented in PR #32 (open for review; synthetic fixture) |
-| `12-13-sprint4-public-signet-demo` (parent) | C1–C4 | Planned (Milestone M4 public signet chaos demo & repro kit) |
-| ├─ `12-13-s4a-signet-runtime-packaging` | C4 | Ready after `r3-inquisition-deployment` (height/canary flags + reproducible `Dockerfile.signet`) |
-| ├─ `12-13-s4b-chaos-drill-and-benchmarks` | C1, C2, C4 | Ready in parallel with `s4a` (`bitagile-demo-cli` + `tests/sim_algo_compromise.py` + `WU`/`VCU` benchmarks) |
-| ├─ `12-13-s4c-public-signet-and-repro-kit` | C4 | After `s4a` & `s4b` (public Signet configs, faucet, `scripts/reproduce_signet_demo.sh`; VPS launch gated on owner) |
-| └─ `12-13-s4d-vectors-and-delving-post` | C1–C4 | After `s4b` & `s4c` (Signet repro vectors, Delving walkthrough draft, EN/ZH mining-pool briefings; posting gated on owner) |
+| ├─ `12-09-rl-lifecycle-bip-draft` | C2 | Done (draft merged on `main`, PR #43; external posting gated on owner) |
+| ├─ `12-09-rm-exposure-scanner-cli` | C3a | Done; merged on `main` (PR #43) |
+| ├─ `12-09-r3-inquisition-research` | C4 | Done; merged on `main` (PR #43) |
+| ├─ `12-09-r3-inquisition-deployment` | C4 | Done locally & on `main` (PR #43 + PR #46; upstream Inquisition PR gated on owner) |
+| ├─ `12-09-rd1-exposure-dataset-pipeline` | Influence flagship ([`influence-plan.md`](./influence-plan.md) §3) | Done; merged on `main` (PR #43) |
+| └─ `12-09-rd2-exposure-dashboard-site` | Influence flagship | Done; merged on `main` (PR #43; synthetic fixture) |
+| `12-13-sprint4-public-signet-demo` (parent) | C1–C4 | Local 3-node Docker repro & chaos drill merged on `main` (PR #43 + PR #46); public VPS & outreach gated on owner |
+| ├─ `12-13-s4a-signet-runtime-packaging` | C4 | Done; merged on `main` (PR #43 + PR #46; 3-stage `Dockerfile.signet` + `src/init.cpp` CLI wiring verified) |
+| ├─ `12-13-s4b-chaos-drill-and-benchmarks` | C1, C2, C4 | Done; merged on `main` (PR #43; 4-epoch chaos drill & `WU`/`VCU` benchmarks verified) |
+| ├─ `12-13-s4c-public-signet-and-repro-kit` | C4 | Local 3-node Docker repro verified & merged (PR #46); public Signet VPS launch gated on owner |
+| └─ `12-13-s4d-vectors-and-delving-post` | C1–C4 | Vectors & drafts merged on `main` (PR #43); external posting gated on owner |
 
 ## 7. Risks
 
