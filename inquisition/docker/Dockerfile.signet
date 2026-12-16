@@ -6,7 +6,7 @@
 # - Emits `/opt/bitagile/SHA256SUMS` covering `libbitagile_verify.a`, `bitcoind`, `bitcoin-cli`, `bitcoin-tx`, and `bitcoin-util`
 
 ARG DEBIAN_SNAPSHOT_TAG=bookworm-20241202-slim
-ARG RUST_TOOLCHAIN_TAG=1.83.0-bookworm
+ARG RUST_TOOLCHAIN_TAG=1.95.0-bookworm
 ARG INQUISITION_COMMIT=3db09a1b5821b049af295091055c39e0f80846c7
 
 # ------------------------------------------------------------------------------

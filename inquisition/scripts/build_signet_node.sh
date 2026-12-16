@@ -34,7 +34,11 @@ while [[ $# -gt 0 ]]; do
 done
 
 echo "=== [1/3] Building locked libbitagile_verify.a and recording SHA-256 ==="
-cargo build --release --locked --offline -p bitagile-ffi --manifest-path "${REPO_ROOT}/Cargo.toml"
+CARGO_EXTRA_ARGS=()
+if [[ "${BITAGILE_CARGO_OFFLINE:-0}" == "1" ]]; then
+  CARGO_EXTRA_ARGS+=(--offline)
+fi
+cargo build --release --locked "${CARGO_EXTRA_ARGS[@]}" -p bitagile-ffi --manifest-path "${REPO_ROOT}/Cargo.toml"
 STATIC_LIB="${CARGO_TARGET_DIR}/release/libbitagile_verify.a"
 LIB_SHA256="$(shasum -a 256 "${STATIC_LIB}" | awk '{print $1}')"
 GIT_COMMIT="$(git -C "${REPO_ROOT}" rev-parse HEAD)"

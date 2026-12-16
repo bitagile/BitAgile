@@ -76,6 +76,8 @@ def ensure_rust_artifacts(
     env["PATH"] = f"/opt/homebrew/bin:{env.get('PATH', '')}"
     env["CARGO_TARGET_DIR"] = str(cargo_target_dir)
 
+    offline_flag = ["--offline"] if os.environ.get("BITAGILE_CARGO_OFFLINE") == "1" else []
+
     if prebuilt_lib_sha256:
         lib_sha = prebuilt_lib_sha256
     else:
@@ -85,7 +87,7 @@ def ensure_rust_artifacts(
                 "build",
                 "--release",
                 "--locked",
-                "--offline",
+                *offline_flag,
                 "-p",
                 "bitagile-ffi",
                 "--manifest-path",
@@ -106,7 +108,7 @@ def ensure_rust_artifacts(
                 "build",
                 "--release",
                 "--locked",
-                "--offline",
+                *offline_flag,
                 "-p",
                 "agile-p2mr-wallet",
                 "--features",
