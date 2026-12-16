@@ -739,7 +739,7 @@ index bfdc57f..8d51d4a 100644
 +                }
 +                uint256 sighash;
 +                if (!checker.ComputeTapscriptSigHash(execdata, SIGHASH_DEFAULT, sighash)) {
-+                    return set_error(serror, SCRIPT_ERR_SIG_HTYPE);
++                    return set_error(serror, SCRIPT_ERR_SIG_HASHTYPE);
 +                }
 +                uint32_t consumed_vcu = 0;
 +                uint8_t is_s1 = 0;

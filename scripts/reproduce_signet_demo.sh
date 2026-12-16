@@ -181,7 +181,7 @@ run_local_repro() {
     echo ""
     echo "[Local 3-Node Signet] Building & starting signer, seed-1, and verifier containers..."
     trap 'docker compose -f docker-compose.signet-repro.yml down -v >/dev/null 2>&1 || true' EXIT
-    docker compose -f docker-compose.signet-repro.yml up -d --build
+    docker compose -f docker-compose.signet-repro.yml up -d --build --wait
 
     echo "[Local 3-Node Signet] Querying verifier getbitagileinfo..."
     docker exec bitagile-signet-verifier bitcoin-cli -signet getbitagileinfo
@@ -189,7 +189,11 @@ run_local_repro() {
 
   echo ""
   echo "[Chaos Drill] Building static verifier archive libbitagile_verify.a..."
-  cargo build -p bitagile-ffi --release --offline
+  local cargo_args=(build -p bitagile-ffi --release --locked)
+  if [[ "${BITAGILE_CARGO_OFFLINE:-0}" == "1" ]]; then
+    cargo_args+=(--offline)
+  fi
+  cargo "${cargo_args[@]}"
   local ffi_sha
   ffi_sha="$(sha256_file target/release/libbitagile_verify.a)"
   echo "      libbitagile_verify.a SHA-256: ${ffi_sha}"

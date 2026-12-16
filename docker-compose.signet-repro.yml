@@ -4,7 +4,7 @@
 #
 # Security & Reproducibility Guarantees:
 # - Zero unpinned `:latest` images; all 3 services share the deterministic local build
-#   `bitagile/inquisition-signet:0.3.0-3db09a1`.
+#   `bitagile/inquisition-signet:0.3.1-3db09a1`.
 # - Zero hardcoded `rpcpassword` credentials: RPC uses filesystem `.cookie` auth inside
 #   each service's isolated volume.
 # - Signer key separation: `seed-1` and `verifier` hold zero Signet block-signing keys.
@@ -12,7 +12,7 @@
 name: bitagile-signet-repro
 
 x-bitagile-signet-common: &signet-common
-  image: bitagile/inquisition-signet:0.3.0-3db09a1
+  image: bitagile/inquisition-signet:0.3.1-3db09a1
   build:
     context: .
     dockerfile: inquisition/docker/Dockerfile.signet
@@ -32,7 +32,7 @@ services:
       - -bitagileleafprofile=${BITAGILE_LEAF_PROFILE:-default}
       - -bitagilelifecycle=0xc0:${BITAGILE_C0_S1_HEIGHT:-10}:${BITAGILE_C0_S2_HEIGHT:-20}
       - -bitagiles1surcharge=${BITAGILE_S1_VCU_SURCHARGE:-5}
-      - -bitagilecanary=${BITAGILE_LATTICE_SUITE_HEX:-0xc2}:${BITAGILE_CANARY_PK_COMMIT_HEX:-f31854a90d81d7cf4973c6f63a8458ff622a32048b99a319327c7a048b9158a4}:${BITAGILE_CANARY_GRACE_BLOCKS:-5}
+      - -bitagilecanary=${BITAGILE_LATTICE_SUITE_HEX:-0xc8}:${BITAGILE_CANARY_PK_COMMIT_HEX:-f31854a90d81d7cf4973c6f63a8458ff622a32048b99a319327c7a048b9158a4}:${BITAGILE_CANARY_GRACE_BLOCKS:-5}
       - -bind=0.0.0.0:38333
       - -rpcbind=127.0.0.1
       - -rpcallowip=127.0.0.1
@@ -61,7 +61,7 @@ services:
       - -bitagileleafprofile=${BITAGILE_LEAF_PROFILE:-default}
       - -bitagilelifecycle=0xc0:${BITAGILE_C0_S1_HEIGHT:-10}:${BITAGILE_C0_S2_HEIGHT:-20}
       - -bitagiles1surcharge=${BITAGILE_S1_VCU_SURCHARGE:-5}
-      - -bitagilecanary=${BITAGILE_LATTICE_SUITE_HEX:-0xc2}:${BITAGILE_CANARY_PK_COMMIT_HEX:-f31854a90d81d7cf4973c6f63a8458ff622a32048b99a319327c7a048b9158a4}:${BITAGILE_CANARY_GRACE_BLOCKS:-5}
+      - -bitagilecanary=${BITAGILE_LATTICE_SUITE_HEX:-0xc8}:${BITAGILE_CANARY_PK_COMMIT_HEX:-f31854a90d81d7cf4973c6f63a8458ff622a32048b99a319327c7a048b9158a4}:${BITAGILE_CANARY_GRACE_BLOCKS:-5}
       - -bind=0.0.0.0:38333
       - -rpcbind=127.0.0.1
       - -rpcallowip=127.0.0.1
@@ -90,7 +90,7 @@ services:
       - -bitagileleafprofile=${BITAGILE_LEAF_PROFILE:-default}
       - -bitagilelifecycle=0xc0:${BITAGILE_C0_S1_HEIGHT:-10}:${BITAGILE_C0_S2_HEIGHT:-20}
       - -bitagiles1surcharge=${BITAGILE_S1_VCU_SURCHARGE:-5}
-      - -bitagilecanary=${BITAGILE_LATTICE_SUITE_HEX:-0xc2}:${BITAGILE_CANARY_PK_COMMIT_HEX:-f31854a90d81d7cf4973c6f63a8458ff622a32048b99a319327c7a048b9158a4}:${BITAGILE_CANARY_GRACE_BLOCKS:-5}
+      - -bitagilecanary=${BITAGILE_LATTICE_SUITE_HEX:-0xc8}:${BITAGILE_CANARY_PK_COMMIT_HEX:-f31854a90d81d7cf4973c6f63a8458ff622a32048b99a319327c7a048b9158a4}:${BITAGILE_CANARY_GRACE_BLOCKS:-5}
       - -bind=0.0.0.0:38333
       - -rpcbind=127.0.0.1
       - -rpcallowip=127.0.0.1
