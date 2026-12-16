@@ -6,11 +6,71 @@ Subject: [PATCH] bitagile(signet): add runtime height schedules, canary
 
 Signed-off-by: isaac.liu <tearsofphoenix@icloud.com>
 ---
+ src/init.cpp                             |  34 ++
  src/rpc/blockchain.cpp                   |  23 ++
  src/script/bitagile/bitagile_consensus.h | 383 ++++++++++++++++++++++-
  src/validation.cpp                       |  21 +-
- 3 files changed, 412 insertions(+), 15 deletions(-)
+ 4 files changed, 446 insertions(+), 15 deletions(-)
 
+diff --git a/src/init.cpp b/src/init.cpp
+index 0000000..1111111 100644
+--- a/src/init.cpp
++++ b/src/init.cpp
+@@ -6,6 +6,9 @@
+ #include <bitcoin-build-config.h> // IWYU pragma: keep
+ 
+ #include <init.h>
++#include <script/bitagile/bitagile_consensus.h>
++
++bitagile::LifecycleScheduleTable& GetGlobalBitAgileSchedule();
+ 
+ #include <kernel/checks.h>
+ 
+@@ -628,6 +631,10 @@
+     argsman.AddArg("-printpriority", strprintf("Log transaction fee rate in %s/kvB when mining blocks (default: %u)", CURRENCY_UNIT, DEFAULT_PRINT_MODIFIED_FEE), ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::DEBUG_TEST);
+     argsman.AddArg("-uacomment=<cmt>", "Append comment to the user agent string (default: inquisition)", ArgsManager::ALLOW_ANY, OptionsCategory::DEBUG_TEST);
+ 
+     SetupChainParamsBaseOptions(argsman);
++    argsman.AddArg("-bitagileleafprofile=<profile>", "BitAgile P2MR leaf version profile: default, bip441compat, or legacy_v030 (default: default)", ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
++    argsman.AddArg("-bitagilelifecycle=<suite:s1:s2>", "Schedule BitAgile suite lifecycle heights (may be specified multiple times)", ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
++    argsman.AddArg("-bitagiles1surcharge=<n>", "Additional VCU surcharge for S1_ISOLATED suite spends (0..1000, default: 0)", ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
++    argsman.AddArg("-bitagilecanary=<suite:hex32:grace>", "Configure BitAgile canary fast-track commitment and grace blocks (may be specified multiple times)", ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
+ 
+     argsman.AddArg("-acceptnonstdtxn", strprintf("Relay and mine \"non-standard\" transactions (test networks only; default: %u)", DEFAULT_ACCEPT_NON_STD_TXN), ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::NODE_RELAY);
+@@ -1120,6 +1127,32 @@
+             return InitError(util::ErrorString(mempool_result));
+         }
+     }
+ 
++    {
++        auto& bitagile_schedule = GetGlobalBitAgileSchedule();
++        if (args.IsArgSet("-bitagileleafprofile")) {
++            const std::string val = args.GetArg("-bitagileleafprofile", "");
++            if (!bitagile_schedule.ParseLeafProfileArg(val)) {
++                return InitError(Untranslated(strprintf("Invalid -bitagileleafprofile value: %s", val)));
++            }
++        }
++        if (args.IsArgSet("-bitagiles1surcharge")) {
++            const std::string val = args.GetArg("-bitagiles1surcharge", "");
++            if (!bitagile_schedule.ParseS1SurchargeArg(val)) {
++                return InitError(Untranslated(strprintf("Invalid -bitagiles1surcharge value: %s", val)));
++            }
++        }
++        for (const std::string& val : args.GetArgs("-bitagilelifecycle")) {
++            if (!bitagile_schedule.ParseLifecycleArg(val)) {
++                return InitError(Untranslated(strprintf("Invalid -bitagilelifecycle value: %s", val)));
++            }
++        }
++        for (const std::string& val : args.GetArgs("-bitagilecanary")) {
++            if (!bitagile_schedule.ParseCanaryArg(val)) {
++                return InitError(Untranslated(strprintf("Invalid -bitagilecanary value: %s", val)));
++            }
++        }
++    }
++
+     return true;
+ }
+ 
 diff --git a/src/rpc/blockchain.cpp b/src/rpc/blockchain.cpp
 index 44d282b..7ed0b9b 100644
 --- a/src/rpc/blockchain.cpp

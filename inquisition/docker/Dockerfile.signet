@@ -67,6 +67,8 @@ RUN git clone --filter=blob:none https://github.com/bitcoin-inquisition/bitcoin.
 RUN cmake -S /src/inquisition -B /src/inquisition/build -G Ninja \
       -DCMAKE_BUILD_TYPE=Release \
       -DBUILD_GUI=OFF \
+      -DBUILD_TX=ON \
+      -DBUILD_UTIL=ON \
       -DBUILD_TESTS=OFF \
       -DBUILD_BENCH=OFF \
       -DENABLE_WALLET=ON \
@@ -91,11 +93,15 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates \
       libevent-2.1-7 \
+      libevent-extra-2.1-7 \
       libevent-pthreads-2.1-7 \
       libsqlite3-0 \
       python3 \
     && rm -rf /var/lib/apt/lists/* && \
     useradd -m -u 10001 -s /bin/bash bitagile
+
+RUN mkdir -p /home/bitagile/.bitcoin && \
+    chown -R bitagile:bitagile /home/bitagile/.bitcoin
 
 COPY --from=inquisition-builder /out/bitcoind /usr/local/bin/bitcoind
 COPY --from=inquisition-builder /out/bitcoin-cli /usr/local/bin/bitcoin-cli
