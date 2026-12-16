@@ -1,10 +1,17 @@
+mod attest;
 mod seed_lift;
 mod vectors;
 
 use std::fs;
 use std::path::PathBuf;
-use std::time::Instant;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
+use attest::{
+    base64_encode, compute_challenge_digest, encode_p2tr_address, format_derivation_path,
+    parse_derivation_path, parse_hex_32, parse_hex_64, validate_envelope_and_extract_receipt,
+    validate_verified_journal, AttestChallenge, AttestReceipt, AttestStatement, ProverStackInfo,
+    SeedAttestEnvelope, VerifyPolicy, SEED_ATTEST_SCHEMA,
+};
 use clap::{Parser, Subcommand, ValueEnum};
 use methods::{
     MLDSA_VERIFY_ACCEL_ELF, MLDSA_VERIFY_ACCEL_ID, MLDSA_VERIFY_ELF, MLDSA_VERIFY_ID,
@@ -13,8 +20,9 @@ use methods::{
 use risc0_zkvm::sha::{Digest as Risc0Digest, Digestible};
 use risc0_zkvm::{default_executor, default_prover, ExecutorEnv, ProverOpts, Receipt};
 use seed_lift::{
-    build_input as build_seed_lift_input, decode_seed_lift_journal, placeholder_sighash,
-    SeedLiftVariant, SeedLiftWitness, BIP86_PATH,
+    build_input as build_seed_lift_input, decode_seed_lift_journal, derive_bip86_output_key,
+    derive_seed_from_mnemonic, placeholder_sighash, SeedLiftInput, SeedLiftVariant,
+    SeedLiftWitness, BIP86_PATH, TEST_MNEMONIC, TEST_PASSPHRASE,
 };
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -275,6 +283,56 @@ enum Command {
         /// Seed-Lifting variant for bench C (default: C1-seed)
         #[arg(long, default_value = "C1-seed")]
         variant: String,
+    },
+    /// Generate a Spec 05 (`bitagile.seed-attest.v1`) off-chain Seed-Ownership Attestation JSON locally
+    Attest {
+        /// 64-byte BIP-39 seed in hex (128 hex chars). Mutually exclusive with --test-vector.
+        #[arg(long)]
+        seed_hex: Option<String>,
+        /// Use the public zero-secret BIP-86 test vector ("abandon ... about") for demos/CI.
+        #[arg(long, default_value_t = false)]
+        test_vector: bool,
+        /// Bitcoin network (mainnet, signet, testnet, regtest)
+        #[arg(long, default_value = "mainnet")]
+        network: String,
+        /// BIP-32 derivation path (must include at least one hardened step)
+        #[arg(long, default_value = "m/86'/0'/0'/0/0")]
+        path: String,
+        /// 32-byte verifier-issued challenge nonce in hex (64 hex chars)
+        #[arg(long)]
+        nonce_hex: String,
+        /// Relying-party attestation context string
+        #[arg(long)]
+        context: String,
+        /// Issued-at Unix timestamp in seconds (defaults to current system clock)
+        #[arg(long)]
+        issued_at: Option<u64>,
+        /// Expires-at Unix timestamp in seconds (defaults to issued_at + 86400)
+        #[arg(long)]
+        expires_at: Option<u64>,
+        /// Output path for the `bitagile.seed-attest.v1` JSON file
+        #[arg(long)]
+        out: PathBuf,
+        /// Use software guest ELF instead of precompile-accelerated `seed_lift_accel`
+        #[arg(long, default_value_t = false)]
+        sw: bool,
+    },
+    /// Verify a Spec 05 (`bitagile.seed-attest.v1`) off-chain Seed-Ownership Attestation JSON
+    VerifyAttest {
+        /// Path to the `bitagile.seed-attest.v1` JSON file
+        attestation: PathBuf,
+        /// Optional expected 32-byte verifier nonce in hex (64 hex chars)
+        #[arg(long)]
+        expected_nonce: Option<String>,
+        /// Optional expected relying-party context string
+        #[arg(long)]
+        expected_context: Option<String>,
+        /// Override current Unix timestamp (seconds) for deterministic verification
+        #[arg(long)]
+        now_unix: Option<u64>,
+        /// Also allow the non-accelerated software guest ImageID (`seed_lift`)
+        #[arg(long, default_value_t = false)]
+        allow_sw: bool,
     },
 }
 
@@ -918,5 +976,217 @@ fn main() {
                 }
             }
         },
+        Command::Attest {
+            seed_hex,
+            test_vector,
+            network,
+            path,
+            nonce_hex,
+            context,
+            issued_at,
+            expires_at,
+            out,
+            sw,
+        } => {
+            let seed: [u8; 64] = match (seed_hex.as_deref(), test_vector) {
+                (Some(h), false) => parse_hex_64(h, "seed-hex").unwrap_or_else(|e| {
+                    eprintln!("ERROR: {e}");
+                    std::process::exit(2);
+                }),
+                (None, true) => derive_seed_from_mnemonic(TEST_MNEMONIC, TEST_PASSPHRASE, 2048),
+                _ => {
+                    eprintln!("ERROR: specify exactly one of --seed-hex <128-hex> or --test-vector");
+                    std::process::exit(2);
+                }
+            };
+            let parsed_path = parse_derivation_path(&path).unwrap_or_else(|e| {
+                eprintln!("ERROR: {e}");
+                std::process::exit(2);
+            });
+            let nonce = parse_hex_32(&nonce_hex, "nonce-hex").unwrap_or_else(|e| {
+                eprintln!("ERROR: {e}");
+                std::process::exit(2);
+            });
+            let now_unix = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .expect("system clock before unix epoch")
+                .as_secs();
+            let issued_at_unix = issued_at.unwrap_or(now_unix);
+            let expires_at_unix = expires_at.unwrap_or(issued_at_unix + 86_400);
+            if issued_at_unix > expires_at_unix {
+                eprintln!("ERROR: issued_at ({issued_at_unix}) > expires_at ({expires_at_unix})");
+                std::process::exit(2);
+            }
+
+            let (_internal_x, output_q) = derive_bip86_output_key(&seed, &parsed_path);
+            let address = encode_p2tr_address(&network, &output_q).unwrap_or_else(|e| {
+                eprintln!("ERROR: {e}");
+                std::process::exit(2);
+            });
+            let challenge_digest =
+                compute_challenge_digest(&nonce, issued_at_unix, expires_at_unix, &context);
+
+            let input = SeedLiftInput {
+                witness: SeedLiftWitness::Seed(seed.to_vec()),
+                path: parsed_path.clone(),
+                target_output_key: output_q,
+                sighash: challenge_digest,
+            };
+            let (elf, image_id, _accel_str) = select_seed_lift_guest(!sw);
+            let env = ExecutorEnv::builder()
+                .write(&input)
+                .unwrap()
+                .build()
+                .unwrap();
+            let prover = default_prover();
+            let prover_name = format_prover_backend(prover.get_name());
+            let t0 = Instant::now();
+            let info = prover
+                .prove_with_opts(env, elf, &ProverOpts::succinct())
+                .expect("RISC Zero prove_with_opts(succinct) failed");
+            let prove_s = t0.elapsed().as_secs_f64();
+            let receipt = info.receipt;
+            receipt
+                .verify(image_id)
+                .expect("freshly generated attestation receipt failed self-verification");
+            let journal = decode_seed_lift_journal(&receipt.journal.bytes)
+                .expect("failed to decode attestation journal");
+            assert_eq!(journal.target_output_key, output_q);
+            assert_eq!(journal.sighash, challenge_digest);
+            assert_eq!(journal.path, parsed_path);
+
+            let receipt_bytes = bincode::serialize(&receipt).expect("serialize receipt");
+            let receipt_sha256 = hex::encode(Sha256::digest(&receipt_bytes));
+            let envelope = SeedAttestEnvelope {
+                schema: SEED_ATTEST_SCHEMA.to_string(),
+                prover_stack: ProverStackInfo {
+                    name: "risc0-zkvm".to_string(),
+                    version: "3.1.0".to_string(),
+                    proof_kind: "succinct".to_string(),
+                    image_id: image_id_hex(image_id),
+                },
+                statement: AttestStatement {
+                    network,
+                    address: address.clone(),
+                    target_output_key: hex::encode(output_q),
+                    derivation_path: format_derivation_path(&parsed_path),
+                    challenge: AttestChallenge {
+                        verifier_nonce: hex::encode(nonce),
+                        issued_at_unix,
+                        expires_at_unix,
+                        context,
+                        challenge_digest: hex::encode(challenge_digest),
+                    },
+                },
+                receipt: AttestReceipt {
+                    encoding: "bincode-base64".to_string(),
+                    bytes_len: receipt_bytes.len(),
+                    sha256: receipt_sha256.clone(),
+                    data: base64_encode(&receipt_bytes),
+                },
+            };
+            if let Some(parent) = out.parent() {
+                if !parent.as_os_str().is_empty() {
+                    fs::create_dir_all(parent).expect("create output parent dir");
+                }
+            }
+            let json_str = serde_json::to_string_pretty(&envelope).unwrap();
+            fs::write(&out, &json_str).expect("write attestation json");
+
+            let summary = serde_json::json!({
+                "schema": SEED_ATTEST_SCHEMA,
+                "out": out.display().to_string(),
+                "prover_backend": prover_name,
+                "prove_s": prove_s,
+                "address": address,
+                "target_output_key": hex::encode(output_q),
+                "challenge_digest": hex::encode(challenge_digest),
+                "receipt_bytes": receipt_bytes.len(),
+                "receipt_sha256": receipt_sha256,
+                "image_id": image_id_hex(image_id),
+            });
+            println!("{}", serde_json::to_string_pretty(&summary).unwrap());
+        }
+        Command::VerifyAttest {
+            attestation,
+            expected_nonce,
+            expected_context,
+            now_unix,
+            allow_sw,
+        } => {
+            let raw_json = fs::read_to_string(&attestation).unwrap_or_else(|e| {
+                eprintln!("VERIFY_ATTEST_FAILED: cannot read {}: {e}", attestation.display());
+                std::process::exit(1);
+            });
+            let envelope: SeedAttestEnvelope = serde_json::from_str(&raw_json).unwrap_or_else(|e| {
+                eprintln!("VERIFY_ATTEST_FAILED: invalid JSON envelope: {e}");
+                std::process::exit(1);
+            });
+            let exp_nonce = expected_nonce.as_deref().map(|h| {
+                parse_hex_32(h, "expected-nonce").unwrap_or_else(|e| {
+                    eprintln!("ERROR: {e}");
+                    std::process::exit(2);
+                })
+            });
+            let now = now_unix.unwrap_or_else(|| {
+                SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .expect("system clock before unix epoch")
+                    .as_secs()
+            });
+
+            let (_e_acc, id_acc, _) = select_seed_lift_guest(true);
+            let hex_acc = image_id_hex(id_acc);
+            let (_e_sw, id_sw, _) = select_seed_lift_guest(false);
+            let hex_sw = image_id_hex(id_sw);
+            let mut allowed: Vec<(&str, [u32; 8])> = vec![(hex_acc.as_str(), id_acc)];
+            if allow_sw {
+                allowed.push((hex_sw.as_str(), id_sw));
+            }
+            let policy = VerifyPolicy {
+                allowed_image_ids: &allowed,
+                now_unix: now,
+                expected_nonce: exp_nonce,
+                expected_context: expected_context.as_deref(),
+            };
+
+            let t0 = Instant::now();
+            let (matched_id, raw_receipt) = validate_envelope_and_extract_receipt(&envelope, &policy)
+                .unwrap_or_else(|e| {
+                    eprintln!("VERIFY_ATTEST_FAILED: {e}");
+                    std::process::exit(1);
+                });
+            let rec: Receipt = bincode::deserialize(&raw_receipt).unwrap_or_else(|e| {
+                eprintln!("VERIFY_ATTEST_FAILED: receipt deserialize error: {e}");
+                std::process::exit(1);
+            });
+            if let Err(err) = rec.verify(matched_id) {
+                eprintln!("VERIFY_ATTEST_FAILED: receipt cryptographic verification failed: {err}");
+                std::process::exit(1);
+            }
+            let journal = decode_seed_lift_journal(&rec.journal.bytes).unwrap_or_else(|e| {
+                eprintln!("VERIFY_ATTEST_FAILED: journal decode error: {e}");
+                std::process::exit(1);
+            });
+            if let Err(e) = validate_verified_journal(&envelope, &journal, &policy) {
+                eprintln!("VERIFY_ATTEST_FAILED: {e}");
+                std::process::exit(1);
+            }
+            let verify_ms = t0.elapsed().as_secs_f64() * 1000.0;
+            let verdict = serde_json::json!({
+                "status": "VALID",
+                "schema": envelope.schema,
+                "network": envelope.statement.network,
+                "address": envelope.statement.address,
+                "target_output_key": envelope.statement.target_output_key,
+                "derivation_path": envelope.statement.derivation_path,
+                "challenge_digest": envelope.statement.challenge.challenge_digest,
+                "image_id": envelope.prover_stack.image_id,
+                "receipt_bytes": envelope.receipt.bytes_len,
+                "receipt_sha256": envelope.receipt.sha256,
+                "verify_ms": verify_ms,
+            });
+            println!("{}", serde_json::to_string_pretty(&verdict).unwrap());
+        }
     }
 }
