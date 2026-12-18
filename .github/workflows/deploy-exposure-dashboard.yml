@@ -1,0 +1,76 @@
+name: Deploy Exposure Dashboard to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "site/dashboard/**"
+      - "data/exposure/**"
+      - ".github/workflows/deploy-exposure-dashboard.yml"
+  pull_request:
+    paths:
+      - "site/dashboard/**"
+      - "data/exposure/**"
+      - ".github/workflows/deploy-exposure-dashboard.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Test & Build Bilingual Exposure Dashboard
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run offline dashboard unit, CSP, schema & WCAG tests
+        run: python3 -m unittest discover -s site/dashboard/tests -v
+
+      - name: Build English & Chinese static pages
+        working-directory: site/dashboard
+        run: |
+          set -euo pipefail
+          rm -rf dist
+          DATA_DIR="data"
+          if [ -f "../../data/exposure/index.json" ]; then
+            DATA_DIR="../../data/exposure"
+          fi
+          python3 build.py --lang en --data-dir "${DATA_DIR}" --out-dir dist
+          python3 build.py --lang zh --data-dir "${DATA_DIR}" --out-dir dist/zh
+          touch dist/.nojekyll
+          test -f dist/index.html
+          test -f dist/methodology.html
+          test -f dist/zh/index.html
+          test -f dist/zh/methodology.html
+
+      - name: Setup GitHub Pages
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/configure-pages@v5
+
+      - name: Upload GitHub Pages artifact
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/dashboard/dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy static site to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
