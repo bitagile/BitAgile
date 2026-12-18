@@ -19,6 +19,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 env:
   CARGO_TERM_COLOR: always
 
@@ -173,3 +177,37 @@ jobs:
           echo "Build A (${{ matrix.platform_id }}) SHA-256: ${SHA_A}"
           echo "Build B (${{ matrix.platform_id }}) SHA-256: ${SHA_B}"
           test "${SHA_A}" = "${SHA_B}"
+
+  tools-and-companion-suites:
+    name: Tools Workspace, Faucet & Dashboard Suites (x86_64-linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pinned Rust 1.95.0 toolchain (rustfmt + clippy)
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.95.0"
+          components: rustfmt, clippy
+
+      - name: Prefetch locked Cargo dependencies for tools workspace
+        working-directory: tools
+        run: cargo fetch --locked
+
+      - name: Check tools workspace formatting (cargo fmt)
+        working-directory: tools
+        run: cargo fmt --all -- --check
+
+      - name: Lint tools workspace (cargo clippy -D warnings)
+        working-directory: tools
+        run: cargo clippy --workspace --all-targets --locked --offline -- -D warnings
+
+      - name: Run tools workspace unit & integration tests
+        working-directory: tools
+        run: cargo test --workspace --locked --offline
+
+      - name: Run Signet faucet & exposure dashboard Python unit suites
+        run: |
+          python3 -m unittest discover -s inquisition/deploy/faucet -v
+          python3 -m unittest discover -s site/dashboard/tests -v
