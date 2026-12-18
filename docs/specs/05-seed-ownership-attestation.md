@@ -153,3 +153,23 @@ cargo build --release -p host --features metal
   --expected-context "bitagile-por:demo:2026-12-16" \
   --now-unix 1797408060
 ```
+
+### Standalone Lightweight Verifier (`bitagile-verify-attest`) & Stdin Seed Input
+
+For auditors, exchanges, and relying parties who do not need the Metal/CUDA prover or guest ELF build toolchain, `research/stark-spike/zkvm/verifier` provides a standalone prover-free verifier binary (`bitagile-verify-attest`, `risc0-zkvm` verifier-only `std` feature) with optional Spec 05 §4 step 6 Bitcoin Core JSON-RPC (`scantxoutset`) balance verification:
+
+```bash
+cd research/stark-spike/zkvm
+
+# Build standalone prover-free verifier (no Metal/CUDA/methods guest build):
+cargo build --release -p bitagile-seed-attest-verifier
+
+# Verify offline (or add --rpc-addr 127.0.0.1:8332 --rpc-cookie ~/.bitcoin/.cookie --min-balance-sats 100000):
+./target/release/bitagile-verify-attest /tmp/bitagile_spec05_demo.json \
+  --expected-nonce 4242424242424242424242424242424242424242424242424242424242424242 \
+  --expected-context "bitagile-por:demo:2026-12-16" \
+  --now-unix 1797408060
+
+# Pipe a live 64-byte hex seed via stdin (avoids exposing secrets in shell history or ps):
+printf '%s' "$BIP39_SEED_HEX" | ./target/release/host attest --seed-stdin --network mainnet ...
+```
