@@ -286,9 +286,12 @@ enum Command {
     },
     /// Generate a Spec 05 (`bitagile.seed-attest.v1`) off-chain Seed-Ownership Attestation JSON locally
     Attest {
-        /// 64-byte BIP-39 seed in hex (128 hex chars). Mutually exclusive with --test-vector.
+        /// 64-byte BIP-39 seed in hex (128 hex chars). Mutually exclusive with --seed-stdin and --test-vector.
         #[arg(long)]
         seed_hex: Option<String>,
+        /// Read the 64-byte BIP-39 seed in hex from stdin (avoids exposing secrets in shell history or ps).
+        #[arg(long, default_value_t = false)]
+        seed_stdin: bool,
         /// Use the public zero-secret BIP-86 test vector ("abandon ... about") for demos/CI.
         #[arg(long, default_value_t = false)]
         test_vector: bool,
@@ -978,6 +981,7 @@ fn main() {
         },
         Command::Attest {
             seed_hex,
+            seed_stdin,
             test_vector,
             network,
             path,
@@ -988,14 +992,26 @@ fn main() {
             out,
             sw,
         } => {
-            let seed: [u8; 64] = match (seed_hex.as_deref(), test_vector) {
-                (Some(h), false) => parse_hex_64(h, "seed-hex").unwrap_or_else(|e| {
+            let seed: [u8; 64] = match (seed_hex.as_deref(), seed_stdin, test_vector) {
+                (Some(h), false, false) => parse_hex_64(h, "seed-hex").unwrap_or_else(|e| {
                     eprintln!("ERROR: {e}");
                     std::process::exit(2);
                 }),
-                (None, true) => derive_seed_from_mnemonic(TEST_MNEMONIC, TEST_PASSPHRASE, 2048),
+                (None, true, false) => {
+                    use std::io::Read as _;
+                    let mut buf = String::new();
+                    std::io::stdin().read_to_string(&mut buf).unwrap_or_else(|e| {
+                        eprintln!("ERROR: failed to read seed from stdin: {e}");
+                        std::process::exit(2);
+                    });
+                    parse_hex_64(&buf, "seed-stdin").unwrap_or_else(|e| {
+                        eprintln!("ERROR: {e}");
+                        std::process::exit(2);
+                    })
+                }
+                (None, false, true) => derive_seed_from_mnemonic(TEST_MNEMONIC, TEST_PASSPHRASE, 2048),
                 _ => {
-                    eprintln!("ERROR: specify exactly one of --seed-hex <128-hex> or --test-vector");
+                    eprintln!("ERROR: specify exactly one of --seed-hex <128-hex>, --seed-stdin, or --test-vector");
                     std::process::exit(2);
                 }
             };
