@@ -359,6 +359,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "exposure-sweep"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "bitcoin",
+ "clap",
+ "exposure-core",
+ "hex",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
 name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
