@@ -31,3 +31,11 @@ Once `tools/exposure-pipeline` produces `<height>-<hash12>.json` and `index.json
 ```bash
 ./build --lang en --data-dir ../../data/exposure --out-dir dist
 ```
+
+## Automated GitHub Pages Deployment
+
+`.github/workflows/deploy-exposure-dashboard.yml` runs the offline test suite and builds both English (`dist/`) and Chinese (`dist/zh/`) static sites on changes under `site/dashboard/` or `data/exposure/`:
+
+- **Pull requests**: runs `tests/test_dashboard.py` and verifies both language builds without deploying.
+- **Push to `main` / manual `workflow_dispatch`**: automatically deploys `site/dashboard/dist` to GitHub Pages (one-time repository setting: **Settings → Pages → Build and deployment → Source: GitHub Actions**).
+- **Automatic dataset cutover**: the workflow reads `data/exposure/index.json` when present (falling back to the synthetic fixture under `site/dashboard/data` otherwise), so committing a real mainnet `exposure-pipeline` snapshot automatically publishes live figures and drops the synthetic banner.
